@@ -65,75 +65,48 @@ function createWoodGrainTexture() {
 function createMonitorScreenTexture() {
   return createRoundedCanvasTexture(640, 380, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#0b1628');
-    bg.addColorStop(1, '#102542');
+    bg.addColorStop(0, '#0a1633');
+    bg.addColorStop(0.55, '#122c6b');
+    bg.addColorStop(1, '#1d4ed8');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Header bar
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    ctx.fillRect(0, 0, w, 46);
-    ctx.fillStyle = '#e8f0ff';
-    ctx.font = 'bold 20px -apple-system, sans-serif';
-    ctx.fillText('HSBC FX & Stock Monitor', 24, 30);
-    ctx.fillStyle = '#3de08f';
-    ctx.font = '600 15px -apple-system, sans-serif';
-    ctx.fillText('● LIVE', w - 82, 29);
+    // Subtle rainbow accent strip at top
+    const bar = ctx.createLinearGradient(0, 0, w, 0);
+    bar.addColorStop(0, '#38bdf8');
+    bar.addColorStop(0.35, '#818cf8');
+    bar.addColorStop(0.7, '#f472b6');
+    bar.addColorStop(1, '#fbbf24');
+    ctx.fillStyle = bar;
+    ctx.fillRect(0, 0, w, 8);
 
-    // Ticker cards
-    const cards = [
-      { label: 'USD / HKD', value: '7.7812', delta: '+0.04%', color: '#3de08f' },
-      { label: 'JPY / HKD', value: '0.0518', delta: '+0.62%', color: '#3de08f' },
-      { label: '0005.HK', value: '74.85', delta: '+1.28%', color: '#61a8ff' },
-    ];
-    cards.forEach((c, i) => {
-      const x = 24 + i * 200;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(x, 66, 184, 76);
-      ctx.fillStyle = '#9bb2d4';
-      ctx.font = '600 13px -apple-system, sans-serif';
-      ctx.fillText(c.label, x + 14, 90);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 24px -apple-system, sans-serif';
-      ctx.fillText(c.value, x + 14, 122);
-      ctx.fillStyle = c.color;
-      ctx.font = '600 13px -apple-system, sans-serif';
-      ctx.fillText(c.delta, x + 116, 122);
-    });
-
-    // Stylized sparkline chart
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(24, 162, w - 48, 186);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    for (let y = 200; y < 340; y += 35) {
-      ctx.beginPath();
-      ctx.moveTo(40, y);
-      ctx.lineTo(w - 40, y);
-      ctx.stroke();
-    }
-
-    const pts = [305, 290, 296, 268, 274, 248, 255, 224, 232, 206, 212, 188];
-    const grad = ctx.createLinearGradient(0, 180, 0, 340);
-    grad.addColorStop(0, 'rgba(61,224,143,0.45)');
-    grad.addColorStop(1, 'rgba(61,224,143,0.0)');
-
+    // Center glowing emblem ring
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.beginPath();
-    pts.forEach((py, idx) => {
-      const px = 42 + (idx / (pts.length - 1)) * (w - 84);
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.strokeStyle = '#3de08f';
-    ctx.lineWidth = 4;
+    ctx.arc(w / 2, h / 2 - 12, 92, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2 - 12, 108, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.lineTo(w - 42, 340);
-    ctx.lineTo(42, 340);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
+    // Big stylized "R"
+    ctx.fillStyle = bar;
+    ctx.font = '900 120px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('R', w / 2, h / 2 - 8);
+
+    // Title & subtitle
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 30px -apple-system, sans-serif';
+    ctx.fillText('RUNNING MAN', w / 2, h - 78);
+
+    ctx.fillStyle = 'rgba(226, 238, 255, 0.8)';
+    ctx.font = '600 16px -apple-system, sans-serif';
+    ctx.fillText('CS.__RM  ·  STUDIO DESK PORTAL', w / 2, h - 44);
   });
 }
 
@@ -287,7 +260,7 @@ export class DeskScene {
     this.hotspotAnchors = {
       monitor: new THREE.Vector3(0, 2.22, -0.58),
       arcade: new THREE.Vector3(-1.62, 1.28, 0.42),
-      phone: new THREE.Vector3(1.55, 1.24, 0.48),
+      phone: new THREE.Vector3(1.72, 1.05, 0.48),
       lamp: new THREE.Vector3(1.75, 2.02, -0.55),
     };
 

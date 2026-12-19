@@ -183,7 +183,7 @@ export const I18N = {
     day: 'Day',
     night: 'Night',
     resetLabel: 'Reset camera view',
-    reelsPlay: 'Reels 運鏡',
+    reelsPlay: 'Reels Tour',
     reelsStop: 'Stop Reels',
     hint: 'Drag to orbit · Tap glowing props or pins',
     pinMonitor: 'HSBC',
