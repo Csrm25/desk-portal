@@ -1,0 +1,731 @@
+import * as THREE from '../vendor/three/three.module.js';
+import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { PORTAL_CONFIG } from './config.js';
+
+function createRoundedCanvasTexture(width, height, drawFn) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  drawFn(ctx, width, height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function createMonitorScreenTexture() {
+  return createRoundedCanvasTexture(640, 380, (ctx, w, h) => {
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#0b1628');
+    bg.addColorStop(1, '#102542');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Header bar
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(0, 0, w, 46);
+    ctx.fillStyle = '#e8f0ff';
+    ctx.font = 'bold 20px -apple-system, sans-serif';
+    ctx.fillText('HSBC FX & Stock Monitor', 24, 30);
+    ctx.fillStyle = '#3de08f';
+    ctx.font = '600 15px -apple-system, sans-serif';
+    ctx.fillText('● LIVE', w - 82, 29);
+
+    // Ticker cards
+    const cards = [
+      { label: 'USD / HKD', value: '7.7812', delta: '+0.04%', color: '#3de08f' },
+      { label: 'JPY / HKD', value: '0.0518', delta: '+0.62%', color: '#3de08f' },
+      { label: '0005.HK', value: '74.85', delta: '+1.28%', color: '#61a8ff' },
+    ];
+    cards.forEach((c, i) => {
+      const x = 24 + i * 200;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(x, 66, 184, 76);
+      ctx.fillStyle = '#9bb2d4';
+      ctx.font = '600 13px -apple-system, sans-serif';
+      ctx.fillText(c.label, x + 14, 90);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px -apple-system, sans-serif';
+      ctx.fillText(c.value, x + 14, 122);
+      ctx.fillStyle = c.color;
+      ctx.font = '600 13px -apple-system, sans-serif';
+      ctx.fillText(c.delta, x + 116, 122);
+    });
+
+    // Stylized sparkline chart
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(24, 162, w - 48, 186);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let y = 200; y < 340; y += 35) {
+      ctx.beginPath();
+      ctx.moveTo(40, y);
+      ctx.lineTo(w - 40, y);
+      ctx.stroke();
+    }
+
+    const pts = [305, 290, 296, 268, 274, 248, 255, 224, 232, 206, 212, 188];
+    const grad = ctx.createLinearGradient(0, 180, 0, 340);
+    grad.addColorStop(0, 'rgba(61,224,143,0.45)');
+    grad.addColorStop(1, 'rgba(61,224,143,0.0)');
+
+    ctx.beginPath();
+    pts.forEach((py, idx) => {
+      const px = 42 + (idx / (pts.length - 1)) * (w - 84);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#3de08f';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.lineTo(w - 42, 340);
+    ctx.lineTo(42, 340);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+}
+
+function createArcadeScreenTexture() {
+  return createRoundedCanvasTexture(280, 240, (ctx, w, h) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#1a1038');
+    bg.addColorStop(1, '#3b185f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Horizon glow
+    ctx.fillStyle = '#ff4d94';
+    ctx.beginPath();
+    ctx.arc(w / 2, 128, 48, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Retro grid floor
+    ctx.fillStyle = '#140c29';
+    ctx.fillRect(0, 128, w, h - 128);
+    ctx.strokeStyle = '#4de8ff';
+    ctx.lineWidth = 2;
+    for (let y = 140; y < h; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + i * 16, 128);
+      ctx.lineTo(w / 2 + i * 74, h);
+      ctx.stroke();
+    }
+
+    // Title
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RUNNING MAN 3D', w / 2, 42);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 13px -apple-system, sans-serif';
+    ctx.fillText('PRESS START', w / 2, 66);
+  });
+}
+
+function createPhoneScreenTexture() {
+  return createRoundedCanvasTexture(220, 420, (ctx, w, h) => {
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#2a1b4e');
+    bg.addColorStop(0.5, '#c83e74');
+    bg.addColorStop(1, '#f49a4e');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Top pill
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(66, 14, 88, 16);
+
+    // Play circle
+    ctx.fillStyle = 'rgba(255,255,255,0.26)';
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2 - 12, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 9, h / 2 - 26);
+    ctx.lineTo(w / 2 + 16, h / 2 - 12);
+    ctx.lineTo(w / 2 - 9, h / 2 + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Footer text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('@studio.reels', 20, h - 54);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '500 13px -apple-system, sans-serif';
+    ctx.fillText('3D Desk Setup · Reels', 20, h - 32);
+  });
+}
+
+export class DeskScene {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.mode = PORTAL_CONFIG.defaultLighting;
+    this.hoveredId = null;
+    this.activeId = null;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xdce5f1);
+    this.scene.fog = new THREE.Fog(0xdce5f1, 14, 30);
+
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 60);
+    const dp = PORTAL_CONFIG.camera.defaultPosition;
+    this.camera.position.set(dp.x, dp.y, dp.z);
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+
+    this.controls = new OrbitControls(this.camera, this.canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.065;
+    this.controls.enablePan = false;
+    this.controls.minDistance = PORTAL_CONFIG.camera.minDistance;
+    this.controls.maxDistance = PORTAL_CONFIG.camera.maxDistance;
+    this.controls.minPolarAngle = PORTAL_CONFIG.camera.minPolarAngle;
+    this.controls.maxPolarAngle = PORTAL_CONFIG.camera.maxPolarAngle;
+    this.controls.minAzimuthAngle = PORTAL_CONFIG.camera.minAzimuthAngle;
+    this.controls.maxAzimuthAngle = PORTAL_CONFIG.camera.maxAzimuthAngle;
+    const dt = PORTAL_CONFIG.camera.defaultTarget;
+    this.controls.target.set(dt.x, dt.y, dt.z);
+    this.controls.update();
+
+    this.hotspotMeshes = [];
+    this.hotspotMaterials = new Map();
+    this.glowLights = {};
+
+    this._buildLights();
+    this._buildBackdropAndDesk();
+    this._buildKeyboardAndMat();
+    this._buildDecorProps();
+    this._buildMonitor();
+    this._buildArcade();
+    this._buildPhone();
+    this._buildLamp();
+
+    this.setLightingMode(this.mode, true);
+  }
+
+  _buildLights() {
+    this.hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x9aa6b8, 0.95);
+    this.scene.add(this.hemiLight);
+
+    this.keyLight = new THREE.DirectionalLight(0xfff8ef, 1.8);
+    this.keyLight.position.set(5.5, 8.5, 6.0);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.camera.near = 1;
+    this.keyLight.shadow.camera.far = 22;
+    this.keyLight.shadow.camera.left = -5.5;
+    this.keyLight.shadow.camera.right = 5.5;
+    this.keyLight.shadow.camera.top = 5.5;
+    this.keyLight.shadow.camera.bottom = -5.5;
+    this.keyLight.shadow.bias = -0.0005;
+    this.scene.add(this.keyLight);
+
+    this.rimLight = new THREE.DirectionalLight(0x88b4ff, 0.55);
+    this.rimLight.position.set(-5.0, 4.0, -4.5);
+    this.scene.add(this.rimLight);
+
+    this.lampSpot = new THREE.PointLight(0xffbc75, 0.0, 7.5, 1.6);
+    this.lampSpot.position.set(1.55, 1.65, -0.35);
+    this.lampSpot.castShadow = true;
+    this.lampSpot.shadow.mapSize.set(1024, 1024);
+    this.lampSpot.shadow.bias = -0.001;
+    this.scene.add(this.lampSpot);
+
+    this.monitorGlow = new THREE.PointLight(0x4ba3ff, 0.2, 4.2, 1.8);
+    this.monitorGlow.position.set(0, 1.25, -0.15);
+    this.scene.add(this.monitorGlow);
+
+    this.arcadeGlow = new THREE.PointLight(0xff5ea8, 0.15, 2.5, 2.0);
+    this.arcadeGlow.position.set(-1.55, 0.72, 0.55);
+    this.scene.add(this.arcadeGlow);
+
+    this.phoneGlow = new THREE.PointLight(0xff8e53, 0.12, 2.2, 2.0);
+    this.phoneGlow.position.set(1.52, 0.72, 0.6);
+    this.scene.add(this.phoneGlow);
+  }
+
+  _buildBackdropAndDesk() {
+    // Subtle room floor plane
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e4,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+    this.floorMat = floorMat;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 64), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.6;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Subtle curved back wall accent
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0xe3ebf5,
+      roughness: 0.95,
+      metalness: 0.0,
+    });
+    this.wallMat = wallMat;
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 8, 0.25), wallMat);
+    backWall.position.set(0, 2.2, -3.2);
+    backWall.receiveShadow = true;
+    this.scene.add(backWall);
+
+    // Cozy oak tabletop
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0xd1b08a,
+      roughness: 0.58,
+      metalness: 0.04,
+    });
+    const tabletop = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 2.7), woodMat);
+    tabletop.position.set(0, 0.16, 0);
+    tabletop.castShadow = true;
+    tabletop.receiveShadow = true;
+    this.scene.add(tabletop);
+
+    // Matte dark desk legs
+    const legMat = new THREE.MeshStandardMaterial({
+      color: 0x2b3240,
+      roughness: 0.45,
+      metalness: 0.45,
+    });
+    const legPositions = [
+      [-2.25, -0.76, -1.05],
+      [2.25, -0.76, -1.05],
+      [-2.25, -0.76, 1.05],
+      [2.25, -0.76, 1.05],
+    ];
+    legPositions.forEach(([x, y, z]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 1.72, 16), legMat);
+      leg.position.set(x, y, z);
+      leg.castShadow = true;
+      leg.receiveShadow = true;
+      this.scene.add(leg);
+    });
+  }
+
+  _buildKeyboardAndMat() {
+    // Felt desk mat
+    const matMaterial = new THREE.MeshStandardMaterial({
+      color: 0x353f4e,
+      roughness: 0.9,
+      metalness: 0.02,
+    });
+    const deskMat = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.025, 1.15), matMaterial);
+    deskMat.position.set(0, 0.262, 0.34);
+    deskMat.receiveShadow = true;
+    this.scene.add(deskMat);
+
+    // Keyboard body
+    const kbGroup = new THREE.Group();
+    kbGroup.position.set(0, 0.295, 0.38);
+
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(1.48, 0.06, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.4, metalness: 0.35 })
+    );
+    chassis.castShadow = true;
+    chassis.receiveShadow = true;
+    kbGroup.add(chassis);
+
+    // Subtle RGB strip under keyboard
+    const rgbMat = new THREE.MeshStandardMaterial({
+      color: 0x62a8ff,
+      emissive: 0x3d88ff,
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
+    });
+    this.kbStripMat = rgbMat;
+    const rgbStrip = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.015, 0.03), rgbMat);
+    rgbStrip.position.set(0, -0.02, 0.255);
+    kbGroup.add(rgbStrip);
+
+    // Keycaps grid
+    const keyMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f8, roughness: 0.55 });
+    const accentKeyMat = new THREE.MeshStandardMaterial({ color: 0x3d6bff, roughness: 0.45 });
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 12; col++) {
+        const isSpace = row === 3 && col >= 4 && col <= 7;
+        if (isSpace && col > 4) continue;
+        const kw = isSpace ? 0.38 : 0.085;
+        const isAccent = (row === 0 && col === 0) || (row === 2 && col === 11);
+        const key = new THREE.Mesh(
+          new THREE.BoxGeometry(kw, 0.028, 0.075),
+          isAccent ? accentKeyMat : keyMat
+        );
+        const x = -0.58 + col * 0.105 + (isSpace ? 0.155 : 0);
+        const z = -0.16 + row * 0.105;
+        key.position.set(x, 0.04, z);
+        key.castShadow = true;
+        kbGroup.add(key);
+      }
+    }
+    this.scene.add(kbGroup);
+  }
+
+  _buildDecorProps() {
+    // Studio speaker on left-back
+    const speakerGroup = new THREE.Group();
+    speakerGroup.position.set(-1.72, 0.56, -0.62);
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.62, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0x222731, roughness: 0.5, metalness: 0.25 })
+    );
+    body.castShadow = true;
+    body.receiveShadow = true;
+    speakerGroup.add(body);
+
+    const woofer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.12, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.35 })
+    );
+    woofer.rotation.x = Math.PI / 2;
+    woofer.position.set(0, -0.07, 0.21);
+    speakerGroup.add(woofer);
+
+    const tweeter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.065, 0.03, 20),
+      new THREE.MeshStandardMaterial({ color: 0xd9a15b, roughness: 0.3, metalness: 0.6 })
+    );
+    tweeter.rotation.x = Math.PI / 2;
+    tweeter.position.set(0, 0.17, 0.21);
+    speakerGroup.add(tweeter);
+    this.scene.add(speakerGroup);
+
+    // Mini ceramic coffee mug
+    const mugGroup = new THREE.Group();
+    mugGroup.position.set(1.06, 0.37, 0.58);
+    const mug = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.1, 0.22, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf4eee6, roughness: 0.3 })
+    );
+    mug.castShadow = true;
+    mug.receiveShadow = true;
+    mugGroup.add(mug);
+
+    const coffee = new THREE.Mesh(
+      new THREE.CircleGeometry(0.092, 20),
+      new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.15 })
+    );
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.y = 0.095;
+    mugGroup.add(coffee);
+    this.scene.add(mugGroup);
+
+    // Tiny potted plant
+    const plantGroup = new THREE.Group();
+    plantGroup.position.set(-2.12, 0.4, -0.1);
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.11, 0.28, 20),
+      new THREE.MeshStandardMaterial({ color: 0xc97b5d, roughness: 0.72 })
+    );
+    pot.castShadow = true;
+    plantGroup.add(pot);
+
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f9164, roughness: 0.68 });
+    const leaf1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), leafMat);
+    leaf1.position.set(0, 0.24, 0);
+    leaf1.castShadow = true;
+    plantGroup.add(leaf1);
+
+    const leaf2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), leafMat);
+    leaf2.position.set(0.1, 0.34, 0.04);
+    leaf2.castShadow = true;
+    plantGroup.add(leaf2);
+    this.scene.add(plantGroup);
+  }
+
+  _registerHotspot(id, group, glowMat, baseIntensity) {
+    group.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.userData.hotspotId = id;
+        this.hotspotMeshes.push(obj);
+      }
+    });
+    this.hotspotMaterials.set(id, { mat: glowMat, baseIntensity });
+  }
+
+  _buildMonitor() {
+    const group = new THREE.Group();
+    group.position.set(0, 0.25, -0.58);
+
+    // Stand base
+    const standMat = new THREE.MeshStandardMaterial({ color: 0xc8ced8, roughness: 0.32, metalness: 0.65 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.44), standMat);
+    base.position.y = 0.02;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.08), standMat);
+    neck.position.set(0, 0.3, -0.1);
+    neck.castShadow = true;
+    group.add(neck);
+
+    // Monitor chassis
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(2.26, 1.34, 0.09),
+      new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.38, metalness: 0.45 })
+    );
+    frame.position.set(0, 1.06, 0);
+    frame.castShadow = true;
+    frame.receiveShadow = true;
+    group.add(frame);
+
+    // Screen surface
+    const screenTex = createMonitorScreenTexture();
+    const screenMat = new THREE.MeshStandardMaterial({
+      map: screenTex,
+      emissiveMap: screenTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.72,
+      roughness: 0.2,
+    });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.22), screenMat);
+    screen.position.set(0, 1.06, 0.048);
+    group.add(screen);
+
+    this.scene.add(group);
+    this._registerHotspot('monitor', group, screenMat, 0.72);
+  }
+
+  _buildArcade() {
+    const group = new THREE.Group();
+    group.position.set(-1.62, 0.25, 0.42);
+    group.rotation.y = 0.38;
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x2f254f,
+      roughness: 0.42,
+      metalness: 0.2,
+    });
+    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.56), bodyMat);
+    cabinet.position.y = 0.39;
+    cabinet.castShadow = true;
+    cabinet.receiveShadow = true;
+    group.add(cabinet);
+
+    // Slanted control deck
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.14, 0.26),
+      new THREE.MeshStandardMaterial({ color: 0x43356d, roughness: 0.4 })
+    );
+    deck.position.set(0, 0.24, 0.32);
+    deck.rotation.x = 0.28;
+    deck.castShadow = true;
+    group.add(deck);
+
+    // Joystick + buttons
+    const stick = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xff4d94, roughness: 0.25 })
+    );
+    stick.position.set(-0.18, 0.35, 0.34);
+    group.add(stick);
+
+    const btnMat = new THREE.MeshStandardMaterial({ color: 0x4de8ff, roughness: 0.3 });
+    const btn1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 14), btnMat);
+    btn1.position.set(0.1, 0.32, 0.33);
+    group.add(btn1);
+    const btn2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.032, 0.025, 14),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3 })
+    );
+    btn2.position.set(0.2, 0.3, 0.36);
+    group.add(btn2);
+
+    // Arcade screen
+    const screenTex = createArcadeScreenTexture();
+    const screenMat = new THREE.MeshStandardMaterial({
+      map: screenTex,
+      emissiveMap: screenTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.85,
+      roughness: 0.22,
+    });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.44), screenMat);
+    screen.position.set(0, 0.54, 0.285);
+    screen.rotation.x = -0.1;
+    group.add(screen);
+
+    this.scene.add(group);
+    this._registerHotspot('arcade', group, screenMat, 0.85);
+  }
+
+  _buildPhone() {
+    const group = new THREE.Group();
+    group.position.set(1.55, 0.25, 0.48);
+    group.rotation.y = -0.36;
+
+    // Minimal aluminum stand
+    const standMat = new THREE.MeshStandardMaterial({ color: 0xd0d6e0, roughness: 0.3, metalness: 0.72 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.3), standMat);
+    base.position.y = 0.014;
+    base.castShadow = true;
+    group.add(base);
+
+    const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.04), standMat);
+    cradle.position.set(0, 0.16, -0.05);
+    cradle.rotation.x = -0.26;
+    group.add(cradle);
+
+    // Phone body
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.66, 0.036),
+      new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.28, metalness: 0.6 })
+    );
+    body.position.set(0, 0.38, 0.01);
+    body.rotation.x = -0.26;
+    body.castShadow = true;
+    group.add(body);
+
+    const screenTex = createPhoneScreenTexture();
+    const screenMat = new THREE.MeshStandardMaterial({
+      map: screenTex,
+      emissiveMap: screenTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.78,
+      roughness: 0.16,
+    });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.6), screenMat);
+    screen.position.set(0, 0.38, 0.032);
+    screen.rotation.x = -0.26;
+    group.add(screen);
+
+    this.scene.add(group);
+    this._registerHotspot('phone', group, screenMat, 0.78);
+  }
+
+  _buildLamp() {
+    const group = new THREE.Group();
+    group.position.set(1.75, 0.25, -0.55);
+
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.38, metalness: 0.55 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.06, 28), metalMat);
+    base.position.y = 0.03;
+    base.castShadow = true;
+    group.add(base);
+
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.38, 16), metalMat);
+    stem.position.set(0.08, 0.7, -0.04);
+    stem.rotation.z = 0.12;
+    stem.castShadow = true;
+    group.add(stem);
+
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.68, 16), metalMat);
+    arm.position.set(-0.2, 1.38, 0.12);
+    arm.rotation.z = 1.25;
+    arm.rotation.y = -0.35;
+    arm.castShadow = true;
+    group.add(arm);
+
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.34, 28, 1, true), metalMat);
+    shade.material.side = THREE.DoubleSide;
+    shade.position.set(-0.36, 1.3, 0.2);
+    shade.rotation.z = 0.18;
+    shade.castShadow = true;
+    group.add(shade);
+
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4bd,
+      emissive: 0xffb35c,
+      emissiveIntensity: 0.6,
+      roughness: 0.2,
+    });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 20), bulbMat);
+    bulb.position.set(-0.35, 1.2, 0.2);
+    group.add(bulb);
+
+    this.scene.add(group);
+    this._registerHotspot('lamp', group, bulbMat, 0.6);
+  }
+
+  setLightingMode(mode, instant = false) {
+    this.mode = mode === 'night' ? 'night' : 'day';
+    const isNight = this.mode === 'night';
+
+    const bgHex = isNight ? 0x0f1626 : 0xdce5f1;
+    this.scene.background.setHex(bgHex);
+    this.scene.fog.color.setHex(bgHex);
+
+    this.hemiLight.intensity = isNight ? 0.28 : 0.95;
+    this.hemiLight.color.setHex(isNight ? 0x456099 : 0xf6f9ff);
+    this.keyLight.intensity = isNight ? 0.28 : 1.8;
+    this.keyLight.color.setHex(isNight ? 0x7ea6ff : 0xfff8ef);
+    this.rimLight.intensity = isNight ? 0.55 : 0.55;
+    this.lampSpot.intensity = isNight ? 10.5 : 0.0;
+    this.monitorGlow.intensity = isNight ? 1.8 : 0.22;
+    this.arcadeGlow.intensity = isNight ? 1.2 : 0.16;
+    this.phoneGlow.intensity = isNight ? 0.9 : 0.12;
+    this.kbStripMat.emissiveIntensity = isNight ? 1.35 : 0.3;
+
+    this.floorMat.color.setHex(isNight ? 0x161f33 : 0xcbd5e4);
+    this.wallMat.color.setHex(isNight ? 0x1b263d : 0xe3ebf5);
+
+    const lampEntry = this.hotspotMaterials.get('lamp');
+    if (lampEntry) {
+      lampEntry.baseIntensity = isNight ? 2.4 : 0.55;
+      lampEntry.mat.emissiveIntensity = lampEntry.baseIntensity;
+    }
+
+    if (instant) {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  setHoveredHotspot(id) {
+    this.hoveredId = id;
+    this.canvas.classList.toggle('is-hovering', Boolean(id));
+  }
+
+  setActiveHotspot(id) {
+    this.activeId = id;
+  }
+
+  updateHotspotGlows(elapsed) {
+    this.hotspotMaterials.forEach(({ mat, baseIntensity }, id) => {
+      const isHighlighted = id === this.hoveredId || id === this.activeId;
+      const target = isHighlighted
+        ? baseIntensity + 0.55 + Math.sin(elapsed * 4.2) * 0.12
+        : baseIntensity;
+      mat.emissiveIntensity += (target - mat.emissiveIntensity) * 0.12;
+    });
+  }
+
+  resize() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height);
+  }
+
+  render() {
+    this.renderer.render(this.scene, this.camera);
+  }
+}
