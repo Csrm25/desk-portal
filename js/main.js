@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { PORTAL_CONFIG } from './config.js';
 import { DeskScene } from './scene.js';
 import { detectLanguage, I18N } from './i18n.js';
+import { sfx } from './sfx.js';
 
 const canvas = document.getElementById('desk-canvas');
 const desk = new DeskScene(canvas);
@@ -238,14 +239,42 @@ function updatePointer(clientX, clientY) {
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 }
 
-function pickHotspot(clientX, clientY) {
+function pickTarget(clientX, clientY) {
   updatePointer(clientX, clientY);
   raycaster.setFromCamera(pointer, desk.camera);
-  const hits = raycaster.intersectObjects(desk.hotspotMeshes, false);
+  const allTargets = desk.hotspotMeshes.concat(desk.interactiveMeshes);
+  const hits = raycaster.intersectObjects(allTargets, false);
   if (hits.length > 0) {
-    return hits[0].object.userData.hotspotId || null;
+    const data = hits[0].object.userData;
+    return {
+      hotspotId: data.hotspotId || null,
+      easterEggId: data.easterEggId || null,
+    };
   }
-  return null;
+  return { hotspotId: null, easterEggId: null };
+}
+
+function handleEasterEggTap(id) {
+  desk.triggerEasterEgg(id);
+  if (id === 'keyboard') {
+    sfx.playKeyClack();
+  } else if (id === 'mug') {
+    sfx.playCeramicClink();
+  } else if (id === 'plant') {
+    sfx.playLeafRustle();
+  } else if (id === 'speaker') {
+    const playing = sfx.toggleAmbientBeat();
+    desk.setAmbientPulse(playing);
+    sfx.playPopChime(playing ? 520 : 340);
+  } else if (id === 'mouse') {
+    sfx.playMouseClick();
+  } else if (id === 'nametag') {
+    sfx.playVelcroRip();
+  } else if (id === 'poster') {
+    sfx.playPopChime(680);
+  } else if (id && id.startsWith('sticker-')) {
+    sfx.playPopChime(780 + Math.random() * 140);
+  }
 }
 
 // Reels 10-second cinematic flythrough
@@ -285,11 +314,13 @@ reelsBtn.addEventListener('click', () => {
 // Pointer listeners
 canvas.addEventListener('pointermove', (e) => {
   if (reelsState) return;
-  const hitId = pickHotspot(e.clientX, e.clientY);
-  desk.setHoveredHotspot(hitId);
+  const hit = pickTarget(e.clientX, e.clientY);
+  desk.setHoveredHotspot(hit.hotspotId);
+  canvas.classList.toggle('is-hovering', Boolean(hit.hotspotId || hit.easterEggId));
 });
 
 canvas.addEventListener('pointerdown', (e) => {
+  sfx.unlock();
   pointerDownAt = { x: e.clientX, y: e.clientY, time: performance.now() };
   if (!reelsState) {
     cameraTween = null; // User drag immediately takes over
@@ -308,28 +339,37 @@ canvas.addEventListener('pointerup', (e) => {
     return;
   }
 
-  const hitId = pickHotspot(e.clientX, e.clientY);
-  if (!hitId) {
-    hideHotspotCard();
+  const hit = pickTarget(e.clientX, e.clientY);
+  if (hit.hotspotId) {
+    if (hit.hotspotId === 'lamp') {
+      toggleLighting();
+      sfx.playPopChime(currentMode === 'night' ? 420 : 660);
+      showHotspotCard('lamp');
+      return;
+    }
+    sfx.playPopChime(580);
+    showHotspotCard(hit.hotspotId);
     return;
   }
 
-  if (hitId === 'lamp') {
-    toggleLighting();
-    showHotspotCard('lamp');
+  if (hit.easterEggId) {
+    handleEasterEggTap(hit.easterEggId);
     return;
   }
 
-  showHotspotCard(hitId);
+  hideHotspotCard();
 });
 
 window.addEventListener('resize', () => desk.resize());
 
 // Main animation loop
 const startClock = performance.now();
+let lastFrameTime = startClock;
 function animate(now) {
   requestAnimationFrame(animate);
   const elapsed = (now - startClock) * 0.001;
+  const frameDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) * 0.001));
+  lastFrameTime = now;
 
   if (reelsState) {
     const rawT = (now - reelsState.startTime) / reelsState.duration;
@@ -368,6 +408,7 @@ function animate(now) {
   }
 
   desk.updateHotspotGlows(elapsed);
+  desk.updatePropAnimations(frameDt, elapsed);
   desk.render();
   updateFloatingPins(elapsed);
 }

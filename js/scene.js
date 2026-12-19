@@ -281,8 +281,27 @@ export class DeskScene {
     this.controls.update();
 
     this.hotspotMeshes = [];
+    this.interactiveMeshes = [];
     this.hotspotMaterials = new Map();
     this.glowLights = {};
+    this.keyMeshes = [];
+    this.stickerMeshes = [];
+    this.steamPuffs = [];
+    this.ledColors = [0x2d7dff, 0xf59e0b, 0x14b8a6, 0xa855f7]; // RM Blue -> Warm Gold -> Mint Cyan -> Lavender
+    this.ledColorIndex = 0;
+    this.ambientPulseActive = false;
+    this.eeState = {
+      kbWave: -1,
+      mugShake: 0,
+      plantVel: 0,
+      plantAngle: 0,
+      speakerPulse: 0,
+      mouseGlide: 0,
+      tagPeel: -1,
+      posterSwing: 0,
+      posterVel: 0,
+      stickerTimers: [0, 0, 0],
+    };
     this.hotspotAnchors = {
       monitor: new THREE.Vector3(0, 2.22, -0.58),
       arcade: new THREE.Vector3(-1.62, 1.28, 0.42),
@@ -457,10 +476,41 @@ export class DeskScene {
         const z = -0.16 + row * 0.105;
         key.position.set(x, 0.04, z);
         key.castShadow = true;
+        key.userData.baseY = 0.04;
+        key.userData.col = col;
         kbGroup.add(key);
+        this.keyMeshes.push(key);
       }
     }
     this.scene.add(kbGroup);
+    this._registerEasterEgg('keyboard', kbGroup);
+
+    // Sleek wireless mouse on right side of desk mat
+    const mouseGroup = new THREE.Group();
+    mouseGroup.position.set(1.02, 0.305, 0.32);
+    const mouseBody = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.115, 0.14, 10, 18),
+      new THREE.MeshStandardMaterial({ color: 0x252c3a, roughness: 0.32, metalness: 0.25 })
+    );
+    mouseBody.rotation.x = Math.PI / 2;
+    mouseBody.scale.set(1, 1, 0.56);
+    mouseBody.castShadow = true;
+    mouseBody.receiveShadow = true;
+    mouseGroup.add(mouseBody);
+
+    const scrollWheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.045, 14),
+      new THREE.MeshStandardMaterial({ color: 0x8ea4c8, roughness: 0.3, metalness: 0.65 })
+    );
+    scrollWheel.rotation.z = Math.PI / 2;
+    scrollWheel.position.set(0, 0.056, -0.06);
+    mouseGroup.add(scrollWheel);
+
+    this.mouseGroup = mouseGroup;
+    this.mouseBaseX = 1.02;
+    this.mouseBaseZ = 0.32;
+    this.scene.add(mouseGroup);
+    this._registerEasterEgg('mouse', mouseGroup);
   }
 
   _buildDecorProps() {
@@ -490,11 +540,13 @@ export class DeskScene {
     tweeter.rotation.x = Math.PI / 2;
     tweeter.position.set(0, 0.17, 0.21);
     speakerGroup.add(tweeter);
+    this.speakerWoofer = woofer;
     this.scene.add(speakerGroup);
+    this._registerEasterEgg('speaker', speakerGroup);
 
     // Mini ceramic coffee mug (hollow open-top so coffee is clearly visible)
     const mugGroup = new THREE.Group();
-    mugGroup.position.set(1.06, 0.36, 0.58);
+    mugGroup.position.set(1.06, 0.36, 0.62);
     const mugMat = new THREE.MeshStandardMaterial({
       color: 0xf4eee6,
       roughness: 0.32,
@@ -525,7 +577,27 @@ export class DeskScene {
     coffee.rotation.x = -Math.PI / 2;
     coffee.position.y = 0.088;
     mugGroup.add(coffee);
+
+    // Pooled translucent steam puffs (reused, zero memory leaks)
+    const puffGeo = new THREE.SphereGeometry(0.042, 10, 10);
+    for (let i = 0; i < 6; i++) {
+      const puffMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const puff = new THREE.Mesh(puffGeo, puffMat);
+      puff.position.set(0, 0.14, 0);
+      mugGroup.add(puff);
+      this.steamPuffs.push({ mesh: puff, life: 0, maxLife: 1.5, phase: i * 0.9, driftX: (i % 2 === 0 ? 1 : -1) * 0.045 });
+    }
+
+    this.mugGroup = mugGroup;
+    this.mugBaseX = 1.06;
+    this.mugBaseZ = 0.62;
     this.scene.add(mugGroup);
+    this._registerEasterEgg('mug', mugGroup);
 
     // Tiny potted plant (positioned clear of the console and speaker)
     const plantGroup = new THREE.Group();
@@ -537,17 +609,32 @@ export class DeskScene {
     pot.castShadow = true;
     plantGroup.add(pot);
 
+    const leavesPivot = new THREE.Group();
+    leavesPivot.position.set(0, 0.14, 0);
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f9164, roughness: 0.68 });
     const leaf1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), leafMat);
-    leaf1.position.set(0, 0.24, 0);
+    leaf1.position.set(0, 0.1, 0);
     leaf1.castShadow = true;
-    plantGroup.add(leaf1);
+    leavesPivot.add(leaf1);
 
     const leaf2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), leafMat);
-    leaf2.position.set(0.1, 0.34, 0.04);
+    leaf2.position.set(0.1, 0.2, 0.04);
     leaf2.castShadow = true;
-    plantGroup.add(leaf2);
+    leavesPivot.add(leaf2);
+    plantGroup.add(leavesPivot);
+
+    this.plantLeavesPivot = leavesPivot;
     this.scene.add(plantGroup);
+    this._registerEasterEgg('plant', plantGroup);
+  }
+
+  _registerEasterEgg(id, group) {
+    group.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.userData.easterEggId = id;
+        this.interactiveMeshes.push(obj);
+      }
+    });
   }
 
   _registerHotspot(id, group, glowMat, baseIntensity) {
@@ -902,7 +989,11 @@ export class DeskScene {
     nameTag.rotation.z = 0.04;
     nameTag.castShadow = true;
     nameTag.receiveShadow = true;
+    this.nameTag = nameTag;
+    this.nameTagBaseZ = wallZ + 0.06;
+    this.nameTagBaseRotZ = 0.04;
     this.scene.add(nameTag);
+    this._registerEasterEgg('nametag', nameTag);
 
     // 2. Framed Running Man "R" Poster
     const posterTex = createRoundedCanvasTexture(420, 560, (ctx, w, h) => {
@@ -969,7 +1060,10 @@ export class DeskScene {
     posterArt.position.z = 0.048;
     posterGroup.add(posterArt);
     this.posterArtMat = posterArtMat;
+    this.posterGroup = posterGroup;
+    this.posterBaseRotZ = -0.025;
     this.scene.add(posterGroup);
+    this._registerEasterEgg('poster', posterGroup);
 
     // 3. Polaroid / Mission Card Stickers
     const stickers = [
@@ -977,7 +1071,7 @@ export class DeskScene {
       { x: 0.62, y: 2.42, z: wallZ + 0.03, rot: 0.09, bg: '#ffe4e6', border: '#e11d48', title: 'OUT!', sub: 'TAG RIP' },
       { x: -0.78, y: 2.38, z: wallZ + 0.03, rot: 0.05, bg: '#dbeafe', border: '#2563eb', title: 'R-BADGE', sub: 'NO. 25' },
     ];
-    stickers.forEach((s) => {
+    stickers.forEach((s, idx) => {
       const tex = createRoundedCanvasTexture(220, 260, (ctx, w, h) => {
         ctx.fillStyle = s.bg;
         ctx.fillRect(0, 0, w, h);
@@ -1000,6 +1094,8 @@ export class DeskScene {
       card.rotation.z = s.rot;
       card.castShadow = true;
       this.scene.add(card);
+      this.stickerMeshes.push(card);
+      this._registerEasterEgg(`sticker-${idx}`, card);
     });
 
     // 4. Subtle RM Blue Accent LED Strip along back desk edge
@@ -1080,6 +1176,176 @@ export class DeskScene {
         : baseIntensity + Math.max(0, idleBreath);
       mat.emissiveIntensity += (target - mat.emissiveIntensity) * 0.12;
     });
+  }
+
+  triggerEasterEgg(id) {
+    if (id === 'keyboard') {
+      this.eeState.kbWave = 0;
+    } else if (id === 'mug') {
+      this.eeState.mugShake = 0.65;
+      this.steamPuffs.forEach((p, idx) => {
+        p.life = p.maxLife - idx * 0.16;
+      });
+    } else if (id === 'plant') {
+      this.eeState.plantVel += 4.2;
+    } else if (id === 'speaker') {
+      this.eeState.speakerPulse = 1.0;
+    } else if (id === 'mouse') {
+      this.eeState.mouseGlide = 0.55;
+    } else if (id === 'nametag') {
+      this.eeState.tagPeel = 0;
+    } else if (id === 'poster') {
+      this.eeState.posterVel += 1.9;
+      this.ledColorIndex = (this.ledColorIndex + 1) % this.ledColors.length;
+      const hex = this.ledColors[this.ledColorIndex];
+      if (this.wallLedMat) {
+        this.wallLedMat.color.setHex(hex);
+        this.wallLedMat.emissive.setHex(hex);
+      }
+      if (this.wallBlueGlow) {
+        this.wallBlueGlow.color.setHex(hex);
+      }
+    } else if (id && id.startsWith('sticker-')) {
+      const idx = parseInt(id.split('-')[1], 10);
+      if (!Number.isNaN(idx) && idx >= 0 && idx < this.eeState.stickerTimers.length) {
+        this.eeState.stickerTimers[idx] = 0.48;
+      }
+    }
+  }
+
+  setAmbientPulse(active) {
+    this.ambientPulseActive = Boolean(active);
+  }
+
+  updatePropAnimations(dt, elapsed) {
+    const s = this.eeState;
+
+    // 1. Keyboard ripple wave + RGB sweep
+    if (s.kbWave >= 0) {
+      s.kbWave += dt * 1.9;
+      const waveX = s.kbWave * 14 - 1;
+      for (let i = 0; i < this.keyMeshes.length; i++) {
+        const k = this.keyMeshes[i];
+        const dist = Math.abs(k.userData.col - waveX);
+        const dip = dist < 2.2 ? Math.cos((dist / 2.2) * (Math.PI / 2)) * 0.024 : 0;
+        k.position.y = k.userData.baseY - dip;
+      }
+      if (this.kbStripMat) {
+        this.kbStripMat.emissive.setHSL((s.kbWave * 0.9) % 1, 0.85, 0.55);
+      }
+      if (s.kbWave >= 1.15) {
+        s.kbWave = -1;
+        for (let i = 0; i < this.keyMeshes.length; i++) {
+          this.keyMeshes[i].position.y = this.keyMeshes[i].userData.baseY;
+        }
+        if (this.kbStripMat) {
+          this.kbStripMat.emissive.setHex(0x3d88ff);
+        }
+      }
+    }
+
+    // 2. Coffee mug shake + curling translucent steam puffs
+    if (this.mugGroup) {
+      if (s.mugShake > 0) {
+        s.mugShake = Math.max(0, s.mugShake - dt);
+        const amp = s.mugShake * 0.045;
+        this.mugGroup.position.x = this.mugBaseX + Math.sin(elapsed * 42) * amp;
+        this.mugGroup.position.z = this.mugBaseZ + Math.cos(elapsed * 38) * amp * 0.6;
+      } else {
+        this.mugGroup.position.x = this.mugBaseX;
+        this.mugGroup.position.z = this.mugBaseZ;
+      }
+    }
+    for (let i = 0; i < this.steamPuffs.length; i++) {
+      const p = this.steamPuffs[i];
+      if (p.life > 0) {
+        p.life = Math.max(0, p.life - dt);
+        const progress = 1 - p.life / p.maxLife;
+        p.mesh.position.y = 0.14 + progress * 0.42;
+        p.mesh.position.x = Math.sin(elapsed * 3.2 + p.phase) * 0.045 + p.driftX * progress;
+        const scale = 0.6 + progress * 1.1;
+        p.mesh.scale.set(scale, scale, scale);
+        p.mesh.material.opacity = Math.sin(progress * Math.PI) * 0.34;
+      } else {
+        p.mesh.material.opacity = 0;
+      }
+    }
+
+    // 3. Potted plant damped spring wobble
+    if (this.plantLeavesPivot) {
+      const kSpring = 46;
+      const damping = 5.5;
+      const accel = -kSpring * s.plantAngle - damping * s.plantVel;
+      s.plantVel += accel * dt;
+      s.plantAngle += s.plantVel * dt;
+      this.plantLeavesPivot.rotation.z = s.plantAngle * 0.14;
+      this.plantLeavesPivot.rotation.x = s.plantAngle * 0.08;
+    }
+
+    // 4. Speaker woofer pulse
+    if (this.speakerWoofer) {
+      let scale = 1;
+      if (this.ambientPulseActive) {
+        scale += Math.pow(Math.max(0, Math.sin(elapsed * Math.PI * 2.94)), 4) * 0.14;
+      }
+      if (s.speakerPulse > 0) {
+        s.speakerPulse = Math.max(0, s.speakerPulse - dt * 2.8);
+        scale += s.speakerPulse * 0.16;
+      }
+      this.speakerWoofer.scale.set(scale, 1, scale);
+    }
+
+    // 5. Wireless mouse tiny glide
+    if (this.mouseGroup) {
+      if (s.mouseGlide > 0) {
+        s.mouseGlide = Math.max(0, s.mouseGlide - dt);
+        const tGlide = 1 - s.mouseGlide / 0.55;
+        this.mouseGroup.position.x = this.mouseBaseX + Math.sin(tGlide * Math.PI * 2) * 0.08;
+        this.mouseGroup.position.z = this.mouseBaseZ - Math.sin(tGlide * Math.PI) * 0.07;
+      } else {
+        this.mouseGroup.position.x = this.mouseBaseX;
+        this.mouseGroup.position.z = this.mouseBaseZ;
+      }
+    }
+
+    // 6. CS.__RM Velcro Name Tag peel/tilt-away + snap back
+    if (this.nameTag && s.tagPeel >= 0) {
+      s.tagPeel += dt;
+      if (s.tagPeel < 0.72) {
+        const arc = Math.sin((s.tagPeel / 0.72) * Math.PI);
+        this.nameTag.position.z = this.nameTagBaseZ + arc * 0.42;
+        this.nameTag.rotation.y = -arc * 0.52;
+        this.nameTag.rotation.z = this.nameTagBaseRotZ - arc * 0.14;
+      } else {
+        s.tagPeel = -1;
+        this.nameTag.position.z = this.nameTagBaseZ;
+        this.nameTag.rotation.y = 0;
+        this.nameTag.rotation.z = this.nameTagBaseRotZ;
+      }
+    }
+
+    // 7. Framed R Poster gentle swing
+    if (this.posterGroup) {
+      const kPoster = 28;
+      const dampPoster = 4.2;
+      const accel = -kPoster * s.posterSwing - dampPoster * s.posterVel;
+      s.posterVel += accel * dt;
+      s.posterSwing += s.posterVel * dt;
+      this.posterGroup.rotation.z = this.posterBaseRotZ + s.posterSwing * 0.08;
+    }
+
+    // 8. Wall stickers elastic pop/scale burst
+    for (let i = 0; i < this.stickerMeshes.length; i++) {
+      const timer = s.stickerTimers[i];
+      if (timer > 0) {
+        s.stickerTimers[i] = Math.max(0, timer - dt);
+        const p = 1 - s.stickerTimers[i] / 0.48;
+        const pop = 1 + Math.sin(p * Math.PI) * 0.24 * Math.exp(-p * 1.4);
+        this.stickerMeshes[i].scale.set(pop, pop, 1);
+      } else {
+        this.stickerMeshes[i].scale.set(1, 1, 1);
+      }
+    }
   }
 
   resize() {
