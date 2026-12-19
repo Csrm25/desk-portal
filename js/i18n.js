@@ -239,15 +239,13 @@ export function saveLanguage(lang) {
 }
 
 export function detectLanguage() {
-  const saved = readSavedLanguage();
-  if (saved) return saved;
-
   const candidates = (typeof navigator !== 'undefined' && Array.isArray(navigator.languages) && navigator.languages.length > 0)
     ? navigator.languages
     : [(typeof navigator !== 'undefined' && navigator.language) ? navigator.language : 'en'];
 
   for (let i = 0; i < candidates.length; i++) {
     const raw = String(candidates[i] || '').toLowerCase();
+    if (raw.startsWith('en')) return 'en';
     if (raw.startsWith('zh-hk') || raw.startsWith('zh-tw') || raw.startsWith('zh-hant') || raw.startsWith('zh-mo')) {
       return 'zh-Hant';
     }

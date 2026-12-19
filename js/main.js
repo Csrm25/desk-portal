@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three/three.module.js';
-import { PORTAL_CONFIG } from './config.js';
-import { DeskScene } from './scene.js';
-import { detectLanguage, I18N } from './i18n.js';
-import { sfx } from './sfx.js';
+import { PORTAL_CONFIG } from './config.js?v=20261220';
+import { DeskScene } from './scene.js?v=20261220';
+import { detectLanguage, I18N } from './i18n.js?v=20261220';
+import { sfx } from './sfx.js?v=20261220';
 
 const canvas = document.getElementById('desk-canvas');
 const desk = new DeskScene(canvas);
@@ -331,7 +331,7 @@ canvas.addEventListener('pointerup', (e) => {
   const dx = e.clientX - pointerDownAt.x;
   const dy = e.clientY - pointerDownAt.y;
   const dt = performance.now() - pointerDownAt.time;
-  const isTap = Math.hypot(dx, dy) < 8 && dt < 360;
+  const isTap = Math.hypot(dx, dy) < 14 && dt < 450;
   if (!isTap) return;
 
   if (reelsState) {
