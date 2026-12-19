@@ -26,6 +26,9 @@
   </header>
 
   <div id="top-actions" class="ui-chrome">
+    <button id="lang-toggle" class="glass-surface glass-button icon-only" type="button" aria-label="Switch language" title="Switch language">
+      <span id="lang-label">EN</span>
+    </button>
     <button id="theme-toggle" class="glass-surface glass-button" type="button" aria-pressed="false" title="Toggle Day / Night lighting">
       <span id="theme-icon" class="btn-icon" aria-hidden="true">☀️</span>
       <span id="theme-label">Day</span>
@@ -34,6 +37,24 @@
       <span aria-hidden="true">↺</span>
     </button>
   </div>
+
+  <!-- 3D-projected floating Liquid Glass hotspot pins (mounted directly on document.body) -->
+  <button id="pin-monitor" class="glass-surface hotspot-pin" type="button" data-hotspot="monitor" aria-label="Open HSBC FX & Stock Monitor">
+    <span class="pin-dot" aria-hidden="true"></span>
+    <span class="pin-label">HSBC</span>
+  </button>
+  <button id="pin-arcade" class="glass-surface hotspot-pin" type="button" data-hotspot="arcade" aria-label="Open Running Man 3D Games">
+    <span class="pin-dot" aria-hidden="true"></span>
+    <span class="pin-label">Games</span>
+  </button>
+  <button id="pin-phone" class="glass-surface hotspot-pin" type="button" data-hotspot="phone" aria-label="Open Running Man IG (@cs.__rm)">
+    <span class="pin-dot" aria-hidden="true"></span>
+    <span class="pin-label">@cs.__rm</span>
+  </button>
+  <button id="pin-lamp" class="glass-surface hotspot-pin" type="button" data-hotspot="lamp" aria-label="Toggle Desk Lamp">
+    <span class="pin-dot" aria-hidden="true"></span>
+    <span class="pin-label">Lamp</span>
+  </button>
 
   <button id="reels-button" class="glass-surface glass-button" type="button" aria-pressed="false" title="Play 10-second cinematic flythrough">
     <span class="reels-dot" aria-hidden="true"></span>

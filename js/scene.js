@@ -14,6 +14,54 @@ function createRoundedCanvasTexture(width, height, drawFn) {
   return texture;
 }
 
+const sharedTextureLoader = new THREE.TextureLoader();
+
+function loadTextureWithFallback(url, fallbackTex, material, maxAnisotropy = 4) {
+  material.map = fallbackTex;
+  if ('emissiveMap' in material && material.emissiveMap) {
+    material.emissiveMap = fallbackTex;
+  }
+  material.needsUpdate = true;
+
+  sharedTextureLoader.load(
+    url,
+    (loaded) => {
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.anisotropy = Math.min(4, maxAnisotropy);
+      material.map = loaded;
+      if ('emissiveMap' in material && material.emissiveMap) {
+        material.emissiveMap = loaded;
+      }
+      material.needsUpdate = true;
+    },
+    undefined,
+    () => {
+      // Keep clean procedural fallback silently when assets/*.jpg is not yet uploaded
+    }
+  );
+}
+
+function createWoodGrainTexture() {
+  return createRoundedCanvasTexture(512, 256, (ctx, w, h) => {
+    const base = ctx.createLinearGradient(0, 0, 0, h);
+    base.addColorStop(0, '#d6b690');
+    base.addColorStop(0.5, '#cca982');
+    base.addColorStop(1, '#c7a278');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 60; i++) {
+      const y = (i / 60) * h;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(130, 88, 48, 0.08)' : 'rgba(255, 240, 215, 0.07)';
+      ctx.lineWidth = 1.5 + (i % 3);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(w * 0.3, y + Math.sin(i) * 4, w * 0.7, y - Math.cos(i) * 4, w, y);
+      ctx.stroke();
+    }
+  });
+}
+
 function createMonitorScreenTexture() {
   return createRoundedCanvasTexture(640, 380, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, w, h);
@@ -236,6 +284,12 @@ export class DeskScene {
     this.hotspotMeshes = [];
     this.hotspotMaterials = new Map();
     this.glowLights = {};
+    this.hotspotAnchors = {
+      monitor: new THREE.Vector3(0, 2.22, -0.58),
+      arcade: new THREE.Vector3(-1.62, 1.28, 0.42),
+      phone: new THREE.Vector3(1.55, 1.24, 0.48),
+      lamp: new THREE.Vector3(1.75, 2.02, -0.55),
+    };
 
     this._buildLights();
     this._buildBackdropAndDesk();
@@ -317,11 +371,12 @@ export class DeskScene {
     backWall.receiveShadow = true;
     this.scene.add(backWall);
 
-    // Cozy oak tabletop
+    // Cozy oak tabletop with subtle wood grain
+    const woodTex = createWoodGrainTexture();
     const woodMat = new THREE.MeshStandardMaterial({
-      color: 0xd1b08a,
-      roughness: 0.58,
-      metalness: 0.04,
+      map: woodTex,
+      roughness: 0.62,
+      metalness: 0.03,
     });
     const tabletop = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 2.7), woodMat);
     tabletop.position.set(0, 0.16, 0);
@@ -533,16 +588,17 @@ export class DeskScene {
     frame.receiveShadow = true;
     group.add(frame);
 
-    // Screen surface
+    // Screen surface (real image from assets/rm-monitor.jpg with procedural fallback)
     const screenTex = createMonitorScreenTexture();
     const screenMat = new THREE.MeshStandardMaterial({
       map: screenTex,
       emissiveMap: screenTex,
       emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.72,
-      roughness: 0.52,
+      emissiveIntensity: 0.68,
+      roughness: 0.56,
       metalness: 0.0,
     });
+    loadTextureWithFallback('assets/rm-monitor.jpg', screenTex, screenMat, this.renderer.capabilities.getMaxAnisotropy());
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.22), screenMat);
     screen.position.set(0, 1.06, 0.048);
     group.add(screen);
@@ -631,31 +687,126 @@ export class DeskScene {
     cradle.rotation.x = -0.26;
     group.add(cradle);
 
-    // Phone body
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.66, 0.036),
-      new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.28, metalness: 0.6 })
-    );
-    body.position.set(0, 0.38, 0.01);
-    body.rotation.x = -0.26;
-    body.castShadow = true;
-    group.add(body);
+    // Realistic iPhone Pro assembly
+    const phonePivot = new THREE.Group();
+    phonePivot.position.set(0, 0.39, 0.01);
+    phonePivot.rotation.x = -0.26;
 
+    // Extruded rounded titanium chassis
+    const pw = 0.34;
+    const ph = 0.69;
+    const pr = 0.052;
+    const shape = new THREE.Shape();
+    shape.moveTo(-pw / 2 + pr, -ph / 2);
+    shape.lineTo(pw / 2 - pr, -ph / 2);
+    shape.quadraticCurveTo(pw / 2, -ph / 2, pw / 2, -ph / 2 + pr);
+    shape.lineTo(pw / 2, ph / 2 - pr);
+    shape.quadraticCurveTo(pw / 2, ph / 2, pw / 2 - pr, ph / 2);
+    shape.lineTo(-pw / 2 + pr, ph / 2);
+    shape.quadraticCurveTo(-pw / 2, ph / 2, -pw / 2, ph / 2 - pr);
+    shape.lineTo(-pw / 2, -ph / 2 + pr);
+    shape.quadraticCurveTo(-pw / 2, -ph / 2, -pw / 2 + pr, -ph / 2);
+
+    const bodyGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.032,
+      bevelEnabled: true,
+      bevelThickness: 0.006,
+      bevelSize: 0.005,
+      bevelSegments: 3,
+      curveSegments: 10,
+    });
+    bodyGeo.center();
+
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: 0x3b3f48,
+      roughness: 0.28,
+      metalness: 0.85,
+    });
+    const body = new THREE.Mesh(bodyGeo, titaniumMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    phonePivot.add(body);
+
+    // Subtle side buttons (power on right, volume + action on left)
+    const btnMat = new THREE.MeshStandardMaterial({ color: 0x525866, roughness: 0.25, metalness: 0.9 });
+    const powerBtn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.095, 0.016), btnMat);
+    powerBtn.position.set(pw / 2 + 0.006, 0.11, 0);
+    phonePivot.add(powerBtn);
+
+    const volUp = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.068, 0.016), btnMat);
+    volUp.position.set(-pw / 2 - 0.006, 0.14, 0);
+    phonePivot.add(volUp);
+
+    const volDown = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.068, 0.016), btnMat);
+    volDown.position.set(-pw / 2 - 0.006, 0.055, 0);
+    phonePivot.add(volDown);
+
+    const actionBtn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.038, 0.016), btnMat);
+    actionBtn.position.set(-pw / 2 - 0.006, 0.225, 0);
+    phonePivot.add(actionBtn);
+
+    // Slim dark bezel
+    const bezel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.312, 0.656),
+      new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.35 })
+    );
+    bezel.position.set(0, 0, 0.023);
+    phonePivot.add(bezel);
+
+    // Screen surface (real image from assets/ig-screen.jpg with procedural fallback)
     const screenTex = createPhoneScreenTexture();
     const screenMat = new THREE.MeshStandardMaterial({
       map: screenTex,
       emissiveMap: screenTex,
       emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.78,
-      roughness: 0.16,
+      emissiveIntensity: 0.72,
+      roughness: 0.44,
+      metalness: 0.0,
     });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.6), screenMat);
-    screen.position.set(0, 0.38, 0.032);
-    screen.rotation.x = -0.26;
-    group.add(screen);
+    loadTextureWithFallback('assets/ig-screen.jpg', screenTex, screenMat, this.renderer.capabilities.getMaxAnisotropy());
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.296, 0.636), screenMat);
+    screen.position.set(0, 0, 0.025);
+    phonePivot.add(screen);
 
+    // Dynamic Island pill cutout
+    const island = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.014, 0.062, 6, 12),
+      new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.2 })
+    );
+    island.rotation.z = Math.PI / 2;
+    island.position.set(0, 0.278, 0.028);
+    phonePivot.add(island);
+
+    // Triple-lens rear camera bump
+    const camBump = new THREE.Mesh(
+      new THREE.BoxGeometry(0.148, 0.156, 0.022),
+      new THREE.MeshStandardMaterial({ color: 0x2d3139, roughness: 0.28, metalness: 0.72 })
+    );
+    camBump.position.set(-0.068, 0.232, -0.028);
+    phonePivot.add(camBump);
+
+    const lensRingMat = new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.2, metalness: 0.9 });
+    const lensGlassMat = new THREE.MeshStandardMaterial({ color: 0x1d2b44, roughness: 0.08, metalness: 0.5 });
+    const lensOffsets = [
+      [-0.098, 0.268],
+      [-0.098, 0.194],
+      [-0.036, 0.232],
+    ];
+    lensOffsets.forEach(([lx, ly]) => {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.014, 20), lensRingMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(lx, ly, -0.04);
+      phonePivot.add(ring);
+
+      const glass = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16), lensGlassMat);
+      glass.rotation.y = Math.PI;
+      glass.position.set(lx, ly, -0.048);
+      phonePivot.add(glass);
+    });
+
+    group.add(phonePivot);
     this.scene.add(group);
-    this._registerHotspot('phone', group, screenMat, 0.78);
+    this._registerHotspot('phone', group, screenMat, 0.72);
   }
 
   _buildLamp() {
@@ -804,19 +955,21 @@ export class DeskScene {
     frame.receiveShadow = true;
     posterGroup.add(frame);
 
+    const posterArtMat = new THREE.MeshStandardMaterial({
+      map: posterTex,
+      emissiveMap: posterTex,
+      emissive: new THREE.Color(0x5da0ff),
+      emissiveIntensity: 0.16,
+      roughness: 0.55,
+    });
+    loadTextureWithFallback('assets/rm-poster.jpg', posterTex, posterArtMat, this.renderer.capabilities.getMaxAnisotropy());
     const posterArt = new THREE.Mesh(
       new THREE.PlaneGeometry(1.36, 1.82),
-      new THREE.MeshStandardMaterial({
-        map: posterTex,
-        emissiveMap: posterTex,
-        emissive: new THREE.Color(0x5da0ff),
-        emissiveIntensity: 0.16,
-        roughness: 0.55,
-      })
+      posterArtMat
     );
     posterArt.position.z = 0.048;
     posterGroup.add(posterArt);
-    this.posterArtMat = posterArt.material;
+    this.posterArtMat = posterArtMat;
     this.scene.add(posterGroup);
 
     // 3. Polaroid / Mission Card Stickers

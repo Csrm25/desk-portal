@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { PORTAL_CONFIG } from './config.js';
 import { DeskScene } from './scene.js';
+import { detectLanguage, saveLanguage, LANG_ORDER, LANG_LABELS, I18N } from './i18n.js';
 
 const canvas = document.getElementById('desk-canvas');
 const desk = new DeskScene(canvas);
@@ -8,6 +9,8 @@ const desk = new DeskScene(canvas);
 // UI references (all top-level on document.body)
 const brandTitle = document.getElementById('brand-title');
 const brandSubtitle = document.getElementById('brand-subtitle');
+const langToggleBtn = document.getElementById('lang-toggle');
+const langLabel = document.getElementById('lang-label');
 const themeToggleBtn = document.getElementById('theme-toggle');
 const themeIcon = document.getElementById('theme-icon');
 const themeLabel = document.getElementById('theme-label');
@@ -15,6 +18,7 @@ const resetBtn = document.getElementById('reset-camera');
 const reelsBtn = document.getElementById('reels-button');
 const reelsLabel = document.getElementById('reels-label');
 const reelsProgressBar = document.getElementById('reels-progress-bar');
+const hintPill = document.getElementById('hint-pill');
 
 const cardEl = document.getElementById('hotspot-card');
 const cardBadge = document.getElementById('card-badge');
@@ -23,20 +27,89 @@ const cardDesc = document.getElementById('card-desc');
 const cardAction = document.getElementById('card-action');
 const cardClose = document.getElementById('card-close');
 
-brandTitle.textContent = PORTAL_CONFIG.brandTitle;
-brandSubtitle.textContent = PORTAL_CONFIG.brandSubtitle;
+// 3D-projected floating hotspot pins (mounted directly on document.body)
+const pinElements = {
+  monitor: document.getElementById('pin-monitor'),
+  arcade: document.getElementById('pin-arcade'),
+  phone: document.getElementById('pin-phone'),
+  lamp: document.getElementById('pin-lamp'),
+};
+
+let currentLang = detectLanguage();
+let currentMode = PORTAL_CONFIG.defaultLighting;
+let activeHotspotId = null;
+let reelsState = null;
+
+function t() {
+  return I18N[currentLang] || I18N.en;
+}
+
+function getHotspotCopy(id) {
+  const dict = t();
+  const base = PORTAL_CONFIG.hotspots[id];
+  const localized = (dict.hotspots && dict.hotspots[id]) || {};
+  return {
+    ...base,
+    badge: localized.badge || base.badge,
+    label: localized.label || base.label,
+    description: localized.description || base.description,
+    actionLabel: localized.actionLabel || base.actionLabel,
+  };
+}
+
+function applyTranslations() {
+  const dict = t();
+  document.documentElement.lang = currentLang;
+  brandTitle.textContent = dict.brandTitle;
+  brandSubtitle.textContent = dict.brandSubtitle;
+  langLabel.textContent = LANG_LABELS[currentLang] || 'EN';
+  themeLabel.textContent = currentMode === 'night' ? dict.night : dict.day;
+  resetBtn.setAttribute('aria-label', dict.resetLabel);
+  resetBtn.setAttribute('title', dict.resetLabel);
+  reelsLabel.textContent = reelsState ? dict.reelsStop : dict.reelsPlay;
+  hintPill.textContent = dict.hint;
+
+  const pinMap = {
+    monitor: dict.pinMonitor,
+    arcade: dict.pinArcade,
+    phone: dict.pinPhone,
+    lamp: dict.pinLamp,
+  };
+  Object.keys(pinElements).forEach((id) => {
+    const el = pinElements[id];
+    if (!el) return;
+    const labelEl = el.querySelector('.pin-label');
+    if (labelEl) labelEl.textContent = pinMap[id];
+    el.setAttribute('aria-label', getHotspotCopy(id).label);
+  });
+
+  if (activeHotspotId) {
+    const data = getHotspotCopy(activeHotspotId);
+    cardBadge.textContent = data.badge;
+    cardTitle.textContent = data.label;
+    cardDesc.textContent = data.description;
+    cardAction.textContent = data.actionLabel;
+  }
+}
+
+langToggleBtn.addEventListener('click', () => {
+  const idx = LANG_ORDER.indexOf(currentLang);
+  currentLang = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
+  saveLanguage(currentLang);
+  applyTranslations();
+});
 
 // Lighting theme state
-let currentMode = PORTAL_CONFIG.defaultLighting;
 function syncThemeUI(mode) {
   currentMode = mode;
   document.body.dataset.theme = mode;
   const isNight = mode === 'night';
+  const dict = t();
   themeToggleBtn.setAttribute('aria-pressed', String(isNight));
   themeIcon.textContent = isNight ? '🌙' : '☀️';
-  themeLabel.textContent = isNight ? 'Night' : 'Day';
+  themeLabel.textContent = isNight ? dict.night : dict.day;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', isNight ? '#0f1626' : '#dce5f1');
+  if (metaTheme) metaTheme.setAttribute('content', isNight ? '#162138' : '#dce5f1');
 }
 
 function toggleLighting() {
@@ -45,6 +118,7 @@ function toggleLighting() {
   syncThemeUI(next);
 }
 
+applyTranslations();
 syncThemeUI(currentMode);
 themeToggleBtn.addEventListener('click', toggleLighting);
 
@@ -61,8 +135,8 @@ function tweenCameraTo(pos, target, durationMs = 720) {
   };
 }
 
-function easeOutCubic(t) {
-  return 1 - Math.pow(1 - t, 3);
+function easeOutCubic(tVal) {
+  return 1 - Math.pow(1 - tVal, 3);
 }
 
 function resetCamera() {
@@ -83,11 +157,10 @@ function resetCamera() {
 resetBtn.addEventListener('click', resetCamera);
 
 // Hotspot card
-let activeHotspot = null;
 function showHotspotCard(id) {
-  const data = PORTAL_CONFIG.hotspots[id];
+  const data = getHotspotCopy(id);
   if (!data) return;
-  activeHotspot = data;
+  activeHotspotId = id;
   desk.setActiveHotspot(id);
 
   cardBadge.textContent = data.badge;
@@ -101,7 +174,7 @@ function showHotspotCard(id) {
 }
 
 function hideHotspotCard() {
-  activeHotspot = null;
+  activeHotspotId = null;
   desk.setActiveHotspot(null);
   cardEl.classList.remove('is-visible');
   cardEl.setAttribute('aria-hidden', 'true');
@@ -109,13 +182,60 @@ function hideHotspotCard() {
 
 cardClose.addEventListener('click', hideHotspotCard);
 cardAction.addEventListener('click', () => {
-  if (!activeHotspot) return;
-  if (activeHotspot.url) {
-    window.open(activeHotspot.url, '_blank', 'noopener,noreferrer');
-  } else if (activeHotspot.id === 'lamp') {
+  if (!activeHotspotId) return;
+  const data = PORTAL_CONFIG.hotspots[activeHotspotId];
+  if (!data) return;
+  if (data.url) {
+    window.open(data.url, '_blank', 'noopener,noreferrer');
+  } else if (data.id === 'lamp') {
     toggleLighting();
   }
 });
+
+// Wire floating pin clicks
+Object.keys(pinElements).forEach((id) => {
+  const el = pinElements[id];
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (reelsState) return;
+    if (id === 'lamp') {
+      toggleLighting();
+    }
+    showHotspotCard(id);
+  });
+});
+
+// 3D-to-2D projection for floating pins
+const projVec = new THREE.Vector3();
+function updateFloatingPins(elapsed) {
+  if (reelsState) return;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const bob = Math.sin(elapsed * 2.2) * 0.04;
+
+  Object.keys(pinElements).forEach((id) => {
+    const el = pinElements[id];
+    const anchor = desk.hotspotAnchors[id];
+    if (!el || !anchor) return;
+
+    projVec.copy(anchor);
+    projVec.y += bob;
+    projVec.project(desk.camera);
+
+    const isInFront = projVec.z >= -1 && projVec.z <= 1;
+    const x = (projVec.x * 0.5 + 0.5) * width;
+    const y = (-projVec.y * 0.5 + 0.5) * height;
+    const isOnScreen = x >= 28 && x <= width - 28 && y >= 58 && y <= height - 68;
+
+    if (isInFront && isOnScreen) {
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      el.classList.add('is-visible');
+    } else {
+      el.classList.remove('is-visible');
+    }
+  });
+}
 
 // Raycasting hover & tap
 const raycaster = new THREE.Raycaster();
@@ -139,14 +259,13 @@ function pickHotspot(clientX, clientY) {
 }
 
 // Reels 10-second cinematic flythrough
-let reelsState = null;
 function startReelsMode() {
   hideHotspotCard();
   cameraTween = null;
   desk.controls.enabled = false;
   document.body.classList.add('reels-active');
   reelsBtn.setAttribute('aria-pressed', 'true');
-  reelsLabel.textContent = 'Stop Reels';
+  reelsLabel.textContent = t().reelsStop;
   reelsState = {
     startTime: performance.now(),
     duration: PORTAL_CONFIG.reelsDurationMs,
@@ -158,7 +277,7 @@ function stopReelsMode(restoreView = false) {
   desk.controls.enabled = true;
   document.body.classList.remove('reels-active');
   reelsBtn.setAttribute('aria-pressed', 'false');
-  reelsLabel.textContent = 'Reels 運鏡';
+  reelsLabel.textContent = t().reelsPlay;
   reelsProgressBar.style.width = '0%';
   if (restoreView) {
     resetCamera();
@@ -247,9 +366,9 @@ function animate(now) {
     }
   } else if (cameraTween) {
     const rawT = (now - cameraTween.startTime) / cameraTween.duration;
-    const t = easeOutCubic(Math.min(Math.max(rawT, 0), 1));
-    desk.camera.position.lerpVectors(cameraTween.fromPos, cameraTween.toPos, t);
-    desk.controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, t);
+    const tVal = easeOutCubic(Math.min(Math.max(rawT, 0), 1));
+    desk.camera.position.lerpVectors(cameraTween.fromPos, cameraTween.toPos, tVal);
+    desk.controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, tVal);
     desk.controls.update();
     if (rawT >= 1) {
       cameraTween = null;
@@ -260,6 +379,7 @@ function animate(now) {
 
   desk.updateHotspotGlows(elapsed);
   desk.render();
+  updateFloatingPins(elapsed);
 }
 
 requestAnimationFrame(animate);

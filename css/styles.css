@@ -217,6 +217,64 @@ body.reels-active .ui-chrome {
   line-height: 1;
 }
 
+#lang-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* 3D-projected floating Liquid Glass hotspot pins (mounted on document.body) */
+.hotspot-pin {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-9999px, -9999px, 0) translate(-50%, -100%);
+  transition: opacity 0.25s ease;
+}
+
+.hotspot-pin.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.reels-active .hotspot-pin {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.pin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  flex-shrink: 0;
+  animation: pinPulse 2.2s infinite ease-in-out;
+}
+
+@keyframes pinPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.68; }
+}
+
 /* Reels flythrough button */
 #reels-button {
   position: fixed;
