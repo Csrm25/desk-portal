@@ -14,6 +14,7 @@ function createRoundedCanvasTexture(width, height, drawFn) {
   return texture;
 }
 
+const USE_REAL_ASSETS = false;
 const sharedTextureLoader = new THREE.TextureLoader();
 
 function loadTextureWithFallback(url, fallbackTex, material, maxAnisotropy = 4) {
@@ -22,6 +23,8 @@ function loadTextureWithFallback(url, fallbackTex, material, maxAnisotropy = 4) 
     material.emissiveMap = fallbackTex;
   }
   material.needsUpdate = true;
+
+  if (!USE_REAL_ASSETS) return;
 
   sharedTextureLoader.load(
     url,
@@ -65,48 +68,75 @@ function createWoodGrainTexture() {
 function createMonitorScreenTexture() {
   return createRoundedCanvasTexture(640, 380, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#0a1633');
-    bg.addColorStop(0.55, '#122c6b');
-    bg.addColorStop(1, '#1d4ed8');
+    bg.addColorStop(0, '#0b1628');
+    bg.addColorStop(1, '#102542');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle rainbow accent strip at top
-    const bar = ctx.createLinearGradient(0, 0, w, 0);
-    bar.addColorStop(0, '#38bdf8');
-    bar.addColorStop(0.35, '#818cf8');
-    bar.addColorStop(0.7, '#f472b6');
-    bar.addColorStop(1, '#fbbf24');
-    ctx.fillStyle = bar;
-    ctx.fillRect(0, 0, w, 8);
+    // Header bar
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(0, 0, w, 46);
+    ctx.fillStyle = '#e8f0ff';
+    ctx.font = 'bold 20px -apple-system, sans-serif';
+    ctx.fillText('HSBC FX & Stock Monitor', 24, 30);
+    ctx.fillStyle = '#3de08f';
+    ctx.font = '600 15px -apple-system, sans-serif';
+    ctx.fillText('● LIVE', w - 82, 29);
 
-    // Center glowing emblem ring
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2 - 12, 92, 0, Math.PI * 2);
-    ctx.fill();
+    // Ticker cards
+    const cards = [
+      { label: 'USD / HKD', value: '7.7812', delta: '+0.04%', color: '#3de08f' },
+      { label: 'JPY / HKD', value: '0.0518', delta: '+0.62%', color: '#3de08f' },
+      { label: '0005.HK', value: '74.85', delta: '+1.28%', color: '#61a8ff' },
+    ];
+    cards.forEach((c, i) => {
+      const x = 24 + i * 200;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(x, 66, 184, 76);
+      ctx.fillStyle = '#9bb2d4';
+      ctx.font = '600 13px -apple-system, sans-serif';
+      ctx.fillText(c.label, x + 14, 90);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px -apple-system, sans-serif';
+      ctx.fillText(c.value, x + 14, 122);
+      ctx.fillStyle = c.color;
+      ctx.font = '600 13px -apple-system, sans-serif';
+      ctx.fillText(c.delta, x + 116, 122);
+    });
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 3;
+    // Stylized sparkline chart
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(24, 162, w - 48, 186);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let y = 200; y < 340; y += 35) {
+      ctx.beginPath();
+      ctx.moveTo(40, y);
+      ctx.lineTo(w - 40, y);
+      ctx.stroke();
+    }
+
+    const pts = [305, 290, 296, 268, 274, 248, 255, 224, 232, 206, 212, 188];
+    const grad = ctx.createLinearGradient(0, 180, 0, 340);
+    grad.addColorStop(0, 'rgba(61,224,143,0.45)');
+    grad.addColorStop(1, 'rgba(61,224,143,0.0)');
+
     ctx.beginPath();
-    ctx.arc(w / 2, h / 2 - 12, 108, 0, Math.PI * 2);
+    pts.forEach((py, idx) => {
+      const px = 42 + (idx / (pts.length - 1)) * (w - 84);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#3de08f';
+    ctx.lineWidth = 4;
     ctx.stroke();
 
-    // Big stylized "R"
-    ctx.fillStyle = bar;
-    ctx.font = '900 120px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('R', w / 2, h / 2 - 8);
-
-    // Title & subtitle
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 30px -apple-system, sans-serif';
-    ctx.fillText('RUNNING MAN', w / 2, h - 78);
-
-    ctx.fillStyle = 'rgba(226, 238, 255, 0.8)';
-    ctx.font = '600 16px -apple-system, sans-serif';
-    ctx.fillText('CS.__RM  ·  STUDIO DESK PORTAL', w / 2, h - 44);
+    ctx.lineTo(w - 42, 340);
+    ctx.lineTo(42, 340);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
   });
 }
 
@@ -161,10 +191,6 @@ function createPhoneScreenTexture() {
     bg.addColorStop(1, '#f49a4e');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-
-    // Top pill
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(66, 14, 88, 16);
 
     // Play circle
     ctx.fillStyle = 'rgba(255,255,255,0.26)';
@@ -260,8 +286,8 @@ export class DeskScene {
     this.hotspotAnchors = {
       monitor: new THREE.Vector3(0, 2.22, -0.58),
       arcade: new THREE.Vector3(-1.62, 1.28, 0.42),
-      phone: new THREE.Vector3(1.72, 1.05, 0.48),
-      lamp: new THREE.Vector3(1.75, 2.02, -0.55),
+      phone: new THREE.Vector3(1.62, 1.18, 0.48),
+      lamp: new THREE.Vector3(1.82, 2.08, -0.55),
     };
 
     this._buildLights();
@@ -1001,7 +1027,7 @@ export class DeskScene {
     this.scene.background.setHex(bgHex);
     this.scene.fog.color.setHex(bgHex);
 
-    this.hemiLight.intensity = isNight ? 0.52 : 0.95;
+    this.hemiLight.intensity = isNight ? 0.68 : 0.95;
     this.hemiLight.color.setHex(isNight ? 0x6c8ed6 : 0xf6f9ff);
     this.keyLight.intensity = isNight ? 0.34 : 1.8;
     this.keyLight.color.setHex(isNight ? 0x7ea6ff : 0xfff8ef);
@@ -1009,7 +1035,7 @@ export class DeskScene {
     this.lampSpot.intensity = isNight ? 10.5 : 0.0;
     this.monitorGlow.intensity = isNight ? 1.5 : 0.2;
     this.arcadeGlow.intensity = isNight ? 1.0 : 0.14;
-    this.phoneGlow.intensity = isNight ? 0.78 : 0.12;
+    this.phoneGlow.intensity = isNight ? 0.38 : 0.12;
     this.kbStripMat.emissiveIntensity = isNight ? 1.35 : 0.3;
 
     this.floorMat.color.setHex(isNight ? 0x1f2d47 : 0xcbd5e4);

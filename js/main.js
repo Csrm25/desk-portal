@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { PORTAL_CONFIG } from './config.js';
 import { DeskScene } from './scene.js';
-import { detectLanguage, saveLanguage, LANG_ORDER, LANG_LABELS, I18N } from './i18n.js';
+import { detectLanguage, I18N } from './i18n.js';
 
 const canvas = document.getElementById('desk-canvas');
 const desk = new DeskScene(canvas);
@@ -9,8 +9,6 @@ const desk = new DeskScene(canvas);
 // UI references (all top-level on document.body)
 const brandTitle = document.getElementById('brand-title');
 const brandSubtitle = document.getElementById('brand-subtitle');
-const langToggleBtn = document.getElementById('lang-toggle');
-const langLabel = document.getElementById('lang-label');
 const themeToggleBtn = document.getElementById('theme-toggle');
 const themeIcon = document.getElementById('theme-icon');
 const themeLabel = document.getElementById('theme-label');
@@ -62,7 +60,6 @@ function applyTranslations() {
   document.documentElement.lang = currentLang;
   brandTitle.textContent = dict.brandTitle;
   brandSubtitle.textContent = dict.brandSubtitle;
-  langLabel.textContent = LANG_LABELS[currentLang] || 'EN';
   themeLabel.textContent = currentMode === 'night' ? dict.night : dict.day;
   resetBtn.setAttribute('aria-label', dict.resetLabel);
   resetBtn.setAttribute('title', dict.resetLabel);
@@ -91,13 +88,6 @@ function applyTranslations() {
     cardAction.textContent = data.actionLabel;
   }
 }
-
-langToggleBtn.addEventListener('click', () => {
-  const idx = LANG_ORDER.indexOf(currentLang);
-  currentLang = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
-  saveLanguage(currentLang);
-  applyTranslations();
-});
 
 // Lighting theme state
 function syncThemeUI(mode) {
