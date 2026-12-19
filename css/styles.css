@@ -74,19 +74,50 @@ body {
 
 /* Liquid Glass surface — strictly mounted directly on document.body */
 .glass-surface {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(160, 200, 255, 0.14) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.42);
   box-shadow:
-    var(--glass-shadow),
-    inset 0 1px 0 var(--glass-highlight);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+    inset 0 -1px 2px rgba(120, 170, 255, 0.25),
+    0 14px 34px rgba(0, 10, 30, 0.34);
+  backdrop-filter: blur(28px) saturate(190%) brightness(1.08);
+  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.08);
   color: var(--text-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   transition:
     opacity 0.35s ease,
     transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.25s ease,
     border-color 0.3s ease;
+}
+
+.glass-surface::before {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto -40%;
+  height: 120%;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.12) 28%,
+    rgba(255, 255, 255, 0) 58%
+  );
+  transform: translateX(-18%) rotate(-8deg);
+  pointer-events: none;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  opacity: 0.72;
+}
+
+.glass-surface:hover::before {
+  transform: translateX(12%) rotate(-8deg);
+  opacity: 0.95;
 }
 
 .ui-chrome {

@@ -158,14 +158,28 @@ function createPhoneScreenTexture() {
     ctx.closePath();
     ctx.fill();
 
-    // Footer text
+    // Footer text with subtle IG gradient ring icon
+    const ringGrad = ctx.createLinearGradient(18, h - 72, 46, h - 44);
+    ringGrad.addColorStop(0, '#feda75');
+    ringGrad.addColorStop(0.5, '#d62976');
+    ringGrad.addColorStop(1, '#4f5bd5');
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(30, h - 58, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(30, h - 58, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 18px -apple-system, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('@studio.reels', 20, h - 54);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText('@cs.__rm', 48, h - 52);
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
     ctx.font = '500 13px -apple-system, sans-serif';
-    ctx.fillText('3D Desk Setup · Reels', 20, h - 32);
+    ctx.fillText('Running Man · Reels', 20, h - 28);
   });
 }
 
@@ -231,6 +245,7 @@ export class DeskScene {
     this._buildArcade();
     this._buildPhone();
     this._buildLamp();
+    this._buildRunningManWallDecor();
 
     this.setLightingMode(this.mode, true);
   }
@@ -687,6 +702,171 @@ export class DeskScene {
     this._registerHotspot('lamp', group, bulbMat, 0.6);
   }
 
+  _buildRunningManWallDecor() {
+    const wallZ = -3.02;
+
+    // 1. Classic Running Man Velcro Name Tag ("CS.__RM")
+    const tagTex = createRoundedCanvasTexture(512, 220, (ctx, w, h) => {
+      // Crisp white/silver fabric background
+      ctx.fillStyle = '#f2f5fa';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle Running Man royal-blue border
+      ctx.strokeStyle = '#1e6bff';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(12, 12, w - 24, h - 24);
+
+      // Corner stitching marks
+      ctx.strokeStyle = 'rgba(30, 107, 255, 0.35)';
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(28, 28, w - 56, h - 56);
+      ctx.setLineDash([]);
+
+      // Bold navy/black name
+      ctx.fillStyle = '#0d1b36';
+      ctx.font = '900 76px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CS.__RM', w / 2, h / 2 + 4);
+
+      // Small corner label
+      ctx.fillStyle = '#1e6bff';
+      ctx.font = '700 18px -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('名牌', w - 42, 48);
+    });
+
+    const nameTag = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.74, 0.08),
+      [
+        new THREE.MeshStandardMaterial({ color: 0x1e6bff, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0x1e6bff, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0x1e6bff, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0x1e6bff, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ map: tagTex, roughness: 0.72, metalness: 0.04 }),
+        new THREE.MeshStandardMaterial({ color: 0xd0d8e8, roughness: 0.85 }),
+      ]
+    );
+    nameTag.position.set(-2.15, 2.55, wallZ + 0.06);
+    nameTag.rotation.z = 0.04;
+    nameTag.castShadow = true;
+    nameTag.receiveShadow = true;
+    this.scene.add(nameTag);
+
+    // 2. Framed Running Man "R" Poster
+    const posterTex = createRoundedCanvasTexture(420, 560, (ctx, w, h) => {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#0c1c3f');
+      bg.addColorStop(0.55, '#123273');
+      bg.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Vibrant rainbow/royal-blue accent bar
+      const rainbow = ctx.createLinearGradient(40, 0, w - 40, 0);
+      rainbow.addColorStop(0, '#38bdf8');
+      rainbow.addColorStop(0.35, '#818cf8');
+      rainbow.addColorStop(0.68, '#f472b6');
+      rainbow.addColorStop(1, '#fbbf24');
+      ctx.fillStyle = rainbow;
+      ctx.fillRect(42, 46, w - 84, 12);
+
+      // Big stylized "R" emblem
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath();
+      ctx.arc(w / 2, 265, 138, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = rainbow;
+      ctx.font = '900 220px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('R', w / 2, 275);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 34px -apple-system, sans-serif';
+      ctx.fillText('RUNNING MAN', w / 2, 462);
+      ctx.fillStyle = 'rgba(226, 238, 255, 0.78)';
+      ctx.font = '600 18px -apple-system, sans-serif';
+      ctx.fillText('CS.__RM STUDIO', w / 2, 502);
+    });
+
+    const posterGroup = new THREE.Group();
+    posterGroup.position.set(1.95, 2.55, wallZ + 0.04);
+    posterGroup.rotation.z = -0.025;
+
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(1.52, 1.98, 0.09),
+      new THREE.MeshStandardMaterial({ color: 0x151b26, roughness: 0.42, metalness: 0.35 })
+    );
+    frame.castShadow = true;
+    frame.receiveShadow = true;
+    posterGroup.add(frame);
+
+    const posterArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.36, 1.82),
+      new THREE.MeshStandardMaterial({
+        map: posterTex,
+        emissiveMap: posterTex,
+        emissive: new THREE.Color(0x5da0ff),
+        emissiveIntensity: 0.16,
+        roughness: 0.55,
+      })
+    );
+    posterArt.position.z = 0.048;
+    posterGroup.add(posterArt);
+    this.posterArtMat = posterArt.material;
+    this.scene.add(posterGroup);
+
+    // 3. Polaroid / Mission Card Stickers
+    const stickers = [
+      { x: -0.15, y: 2.92, z: wallZ + 0.03, rot: -0.07, bg: '#fef3c7', border: '#f59e0b', title: 'MISSION', sub: '★ CLEAR' },
+      { x: 0.62, y: 2.42, z: wallZ + 0.03, rot: 0.09, bg: '#ffe4e6', border: '#e11d48', title: 'OUT!', sub: 'TAG RIP' },
+      { x: -0.78, y: 2.38, z: wallZ + 0.03, rot: 0.05, bg: '#dbeafe', border: '#2563eb', title: 'R-BADGE', sub: 'NO. 25' },
+    ];
+    stickers.forEach((s) => {
+      const tex = createRoundedCanvasTexture(220, 260, (ctx, w, h) => {
+        ctx.fillStyle = s.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = s.border;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.fillStyle = '#111827';
+        ctx.font = '900 38px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.title, w / 2, 118);
+        ctx.fillStyle = s.border;
+        ctx.font = '800 22px -apple-system, sans-serif';
+        ctx.fillText(s.sub, w / 2, 168);
+      });
+      const card = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.66, 0.025),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.68 })
+      );
+      card.position.set(s.x, s.y, s.z);
+      card.rotation.z = s.rot;
+      card.castShadow = true;
+      this.scene.add(card);
+    });
+
+    // 4. Subtle RM Blue Accent LED Strip along back desk edge
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0x5ca8ff,
+      emissive: 0x2d7dff,
+      emissiveIntensity: 0.45,
+      roughness: 0.25,
+    });
+    this.wallLedMat = ledMat;
+    const deskBackLed = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.03, 0.03), ledMat);
+    deskBackLed.position.set(0, 0.24, -1.34);
+    this.scene.add(deskBackLed);
+
+    this.wallBlueGlow = new THREE.PointLight(0x3b82f6, 0.25, 6.5, 1.6);
+    this.wallBlueGlow.position.set(0, 1.8, -2.15);
+    this.scene.add(this.wallBlueGlow);
+  }
+
   setLightingMode(mode, instant = false) {
     this.mode = mode === 'night' ? 'night' : 'day';
     const isNight = this.mode === 'night';
@@ -708,6 +888,16 @@ export class DeskScene {
 
     this.floorMat.color.setHex(isNight ? 0x1f2d47 : 0xcbd5e4);
     this.wallMat.color.setHex(isNight ? 0x2a3b5c : 0xe3ebf5);
+
+    if (this.wallLedMat) {
+      this.wallLedMat.emissiveIntensity = isNight ? 1.8 : 0.35;
+    }
+    if (this.wallBlueGlow) {
+      this.wallBlueGlow.intensity = isNight ? 1.4 : 0.18;
+    }
+    if (this.posterArtMat) {
+      this.posterArtMat.emissiveIntensity = isNight ? 0.32 : 0.08;
+    }
 
     const lampEntry = this.hotspotMaterials.get('lamp');
     if (lampEntry) {
