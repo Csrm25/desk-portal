@@ -68,75 +68,77 @@ function createWoodGrainTexture() {
 function createMonitorScreenTexture() {
   return createRoundedCanvasTexture(640, 380, (ctx, w, h) => {
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#0b1628');
-    bg.addColorStop(1, '#102542');
+    bg.addColorStop(0, '#0a1938');
+    bg.addColorStop(1, '#13306d');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Header bar
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    ctx.fillRect(0, 0, w, 46);
-    ctx.fillStyle = '#e8f0ff';
-    ctx.font = 'bold 20px -apple-system, sans-serif';
-    ctx.fillText('HSBC FX & Stock Monitor', 24, 30);
-    ctx.fillStyle = '#3de08f';
-    ctx.font = '600 15px -apple-system, sans-serif';
-    ctx.fillText('● LIVE', w - 82, 29);
+    // Top bar
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, 0, w, 50);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 21px -apple-system, sans-serif';
+    ctx.fillText('Running Man 3D Games Hub', 24, 32);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 14px -apple-system, sans-serif';
+    ctx.fillText('● 4 GAMES', w - 108, 31);
 
-    // Ticker cards
-    const cards = [
-      { label: 'USD / HKD', value: '7.7812', delta: '+0.04%', color: '#3de08f' },
-      { label: 'JPY / HKD', value: '0.0518', delta: '+0.62%', color: '#3de08f' },
-      { label: '0005.HK', value: '74.85', delta: '+1.28%', color: '#61a8ff' },
+    // 2x2 Mini-game cards
+    const games = [
+      { title: 'Pirate Barrel', sub: 'POP-UP 3D', accent: '#f59e0b', icon: '☠' },
+      { title: 'Ddakji', sub: 'FLIP BATTLE', accent: '#ef4444', icon: '◆' },
+      { title: 'Nametag', sub: 'TAG RIP RACE', accent: '#3b82f6', icon: 'R' },
+      { title: 'Water Gun', sub: 'SPLASH ARENA', accent: '#14b8a6', icon: '≈' },
     ];
-    cards.forEach((c, i) => {
-      const x = 24 + i * 200;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(x, 66, 184, 76);
-      ctx.fillStyle = '#9bb2d4';
-      ctx.font = '600 13px -apple-system, sans-serif';
-      ctx.fillText(c.label, x + 14, 90);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 24px -apple-system, sans-serif';
-      ctx.fillText(c.value, x + 14, 122);
-      ctx.fillStyle = c.color;
-      ctx.font = '600 13px -apple-system, sans-serif';
-      ctx.fillText(c.delta, x + 116, 122);
-    });
+    games.forEach((g, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = 24 + col * 304;
+      const y = 72 + row * 138;
+      const cw = 288;
+      const ch = 120;
 
-    // Stylized sparkline chart
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(24, 162, w - 48, 186);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(x, y, cw, ch);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    for (let y = 200; y < 340; y += 35) {
+      // Left accent bar
+      ctx.fillStyle = g.accent;
+      ctx.fillRect(x, y, 8, ch);
+
+      // Icon badge
+      ctx.fillStyle = g.accent;
       ctx.beginPath();
-      ctx.moveTo(40, y);
-      ctx.lineTo(w - 40, y);
-      ctx.stroke();
-    }
+      ctx.arc(x + 48, y + ch / 2, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 22px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(g.icon, x + 48, y + ch / 2 + 1);
 
-    const pts = [305, 290, 296, 268, 274, 248, 255, 224, 232, 206, 212, 188];
-    const grad = ctx.createLinearGradient(0, 180, 0, 340);
-    grad.addColorStop(0, 'rgba(61,224,143,0.45)');
-    grad.addColorStop(1, 'rgba(61,224,143,0.0)');
+      // Labels
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 22px -apple-system, sans-serif';
+      ctx.fillText(g.title, x + 88, y + 54);
+      ctx.fillStyle = 'rgba(226,238,255,0.75)';
+      ctx.font = '600 13px -apple-system, sans-serif';
+      ctx.fillText(g.sub, x + 88, y + 78);
 
-    ctx.beginPath();
-    pts.forEach((py, idx) => {
-      const px = 42 + (idx / (pts.length - 1)) * (w - 84);
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      // Play pill
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x + cw - 72, y + ch - 34, 58, 22);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 11px -apple-system, sans-serif';
+      ctx.fillText('PLAY ▸', x + cw - 60, y + ch - 19);
     });
-    ctx.strokeStyle = '#3de08f';
-    ctx.lineWidth = 4;
-    ctx.stroke();
 
-    ctx.lineTo(w - 42, 340);
-    ctx.lineTo(42, 340);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
+    // Subtle bottom bar
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '600 12px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('CS.__RM  ·  SELECT A MINI-GAME TO PLAY', w / 2, h - 14);
   });
 }
 
@@ -244,8 +246,8 @@ export class DeskScene {
     const width = window.innerWidth;
     const height = window.innerHeight;
     const aspect = width / Math.max(height, 1);
-    this.portraitFactor = aspect < 1 ? Math.min(1.68, 1 / Math.max(aspect, 0.56)) : 1;
-    const fov = aspect < 1 ? Math.min(48, 38 + (1 - aspect) * 16) : 38;
+    this.portraitFactor = aspect < 1 ? Math.min(1.82, 1.06 / Math.max(aspect, 0.56)) : 1;
+    const fov = aspect < 1 ? Math.min(50, 38 + (1 - aspect) * 18) : 38;
     this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 60);
     const dp = PORTAL_CONFIG.camera.defaultPosition;
     this.camera.position.set(
@@ -303,10 +305,10 @@ export class DeskScene {
       stickerTimers: [0, 0, 0],
     };
     this.hotspotAnchors = {
-      monitor: new THREE.Vector3(0, 2.22, -0.58),
+      monitor: new THREE.Vector3(0, 2.08, -0.58),
       arcade: new THREE.Vector3(-1.62, 1.28, 0.42),
-      phone: new THREE.Vector3(1.62, 1.18, 0.48),
-      lamp: new THREE.Vector3(1.82, 2.08, -0.55),
+      phone: new THREE.Vector3(1.68, 1.12, 0.48),
+      lamp: new THREE.Vector3(1.9, 1.98, -0.55),
     };
 
     this._buildLights();
@@ -359,7 +361,7 @@ export class DeskScene {
     this.scene.add(this.arcadeGlow);
 
     this.phoneGlow = new THREE.PointLight(0xff8e53, 0.12, 2.6, 2.0);
-    this.phoneGlow.position.set(1.32, 0.86, 1.08);
+    this.phoneGlow.position.set(1.36, 1.08, 1.12);
     this.scene.add(this.phoneGlow);
   }
 
@@ -1131,11 +1133,13 @@ export class DeskScene {
     this.lampSpot.intensity = isNight ? 10.5 : 0.0;
     this.monitorGlow.intensity = isNight ? 1.5 : 0.2;
     this.arcadeGlow.intensity = isNight ? 1.0 : 0.14;
-    this.phoneGlow.intensity = isNight ? 0.38 : 0.12;
+    this.phoneGlow.intensity = isNight ? 0.22 : 0.12;
     this.kbStripMat.emissiveIntensity = isNight ? 1.35 : 0.3;
 
     this.floorMat.color.setHex(isNight ? 0x1f2d47 : 0xcbd5e4);
     this.wallMat.color.setHex(isNight ? 0x2a3b5c : 0xe3ebf5);
+    this.wallMat.emissive.setHex(0x162442);
+    this.wallMat.emissiveIntensity = isNight ? 0.45 : 0.0;
 
     if (this.wallLedMat) {
       this.wallLedMat.emissiveIntensity = isNight ? 1.8 : 0.35;
@@ -1352,8 +1356,8 @@ export class DeskScene {
     const width = window.innerWidth;
     const height = window.innerHeight;
     const aspect = width / Math.max(height, 1);
-    const nextFactor = aspect < 1 ? Math.min(1.68, 1 / Math.max(aspect, 0.56)) : 1;
-    const nextFov = aspect < 1 ? Math.min(48, 38 + (1 - aspect) * 16) : 38;
+    const nextFactor = aspect < 1 ? Math.min(1.82, 1.06 / Math.max(aspect, 0.56)) : 1;
+    const nextFov = aspect < 1 ? Math.min(50, 38 + (1 - aspect) * 18) : 38;
 
     this.portraitFactor = nextFactor;
     this.camera.fov = nextFov;
