@@ -67,8 +67,14 @@ function easeOutCubic(t) {
 
 function resetCamera() {
   hideHotspotCard();
+  const dp = PORTAL_CONFIG.camera.defaultPosition;
+  const f = desk.portraitFactor || 1;
   tweenCameraTo(
-    PORTAL_CONFIG.camera.defaultPosition,
+    {
+      x: dp.x * f,
+      y: dp.y * (1 + (f - 1) * 0.45),
+      z: dp.z * f,
+    },
     PORTAL_CONFIG.camera.defaultTarget,
     780
   );
@@ -222,9 +228,10 @@ function animate(now) {
       stopReelsMode(true);
     } else {
       reelsProgressBar.style.width = `${(rawT * 100).toFixed(1)}%`;
-      // Smooth 10s cinematic arc across the desk
+      // Smooth 10s cinematic arc across the desk (scaled for portrait viewports)
       const angle = THREE.MathUtils.lerp(-1.15, 1.05, 0.5 - 0.5 * Math.cos(rawT * Math.PI));
-      const radius = 5.45 - Math.sin(rawT * Math.PI) * 1.15;
+      const f = desk.portraitFactor || 1;
+      const radius = (5.45 - Math.sin(rawT * Math.PI) * 1.15) * f;
       const height = 2.75 + Math.sin(rawT * Math.PI * 2) * 0.45;
       desk.camera.position.set(
         Math.sin(angle) * radius,

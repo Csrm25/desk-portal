@@ -182,9 +182,16 @@ export class DeskScene {
 
     const width = window.innerWidth;
     const height = window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 60);
+    const aspect = width / Math.max(height, 1);
+    this.portraitFactor = aspect < 1 ? Math.min(1.68, 1 / Math.max(aspect, 0.56)) : 1;
+    const fov = aspect < 1 ? Math.min(48, 38 + (1 - aspect) * 16) : 38;
+    this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 60);
     const dp = PORTAL_CONFIG.camera.defaultPosition;
-    this.camera.position.set(dp.x, dp.y, dp.z);
+    this.camera.position.set(
+      dp.x * this.portraitFactor,
+      dp.y * (1 + (this.portraitFactor - 1) * 0.45),
+      dp.z * this.portraitFactor
+    );
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -203,7 +210,7 @@ export class DeskScene {
     this.controls.dampingFactor = 0.065;
     this.controls.enablePan = false;
     this.controls.minDistance = PORTAL_CONFIG.camera.minDistance;
-    this.controls.maxDistance = PORTAL_CONFIG.camera.maxDistance;
+    this.controls.maxDistance = PORTAL_CONFIG.camera.maxDistance * this.portraitFactor;
     this.controls.minPolarAngle = PORTAL_CONFIG.camera.minPolarAngle;
     this.controls.maxPolarAngle = PORTAL_CONFIG.camera.maxPolarAngle;
     this.controls.minAzimuthAngle = PORTAL_CONFIG.camera.minAzimuthAngle;
@@ -256,16 +263,16 @@ export class DeskScene {
     this.lampSpot.shadow.bias = -0.001;
     this.scene.add(this.lampSpot);
 
-    this.monitorGlow = new THREE.PointLight(0x4ba3ff, 0.2, 4.2, 1.8);
-    this.monitorGlow.position.set(0, 1.25, -0.15);
+    this.monitorGlow = new THREE.PointLight(0x4ba3ff, 0.2, 4.8, 1.8);
+    this.monitorGlow.position.set(0, 1.38, 0.48);
     this.scene.add(this.monitorGlow);
 
-    this.arcadeGlow = new THREE.PointLight(0xff5ea8, 0.15, 2.5, 2.0);
-    this.arcadeGlow.position.set(-1.55, 0.72, 0.55);
+    this.arcadeGlow = new THREE.PointLight(0xff5ea8, 0.14, 3.0, 2.0);
+    this.arcadeGlow.position.set(-1.32, 0.88, 1.05);
     this.scene.add(this.arcadeGlow);
 
-    this.phoneGlow = new THREE.PointLight(0xff8e53, 0.12, 2.2, 2.0);
-    this.phoneGlow.position.set(1.52, 0.72, 0.6);
+    this.phoneGlow = new THREE.PointLight(0xff8e53, 0.12, 2.6, 2.0);
+    this.phoneGlow.position.set(1.32, 0.86, 1.08);
     this.scene.add(this.phoneGlow);
   }
 
@@ -416,29 +423,44 @@ export class DeskScene {
     speakerGroup.add(tweeter);
     this.scene.add(speakerGroup);
 
-    // Mini ceramic coffee mug
+    // Mini ceramic coffee mug (hollow open-top so coffee is clearly visible)
     const mugGroup = new THREE.Group();
-    mugGroup.position.set(1.06, 0.37, 0.58);
-    const mug = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.1, 0.22, 24),
-      new THREE.MeshStandardMaterial({ color: 0xf4eee6, roughness: 0.3 })
+    mugGroup.position.set(1.06, 0.36, 0.58);
+    const mugMat = new THREE.MeshStandardMaterial({
+      color: 0xf4eee6,
+      roughness: 0.32,
+      side: THREE.DoubleSide,
+    });
+    const mugWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.1, 0.22, 24, 1, true),
+      mugMat
     );
-    mug.castShadow = true;
-    mug.receiveShadow = true;
-    mugGroup.add(mug);
+    mugWall.castShadow = true;
+    mugWall.receiveShadow = true;
+    mugGroup.add(mugWall);
+
+    const mugBottom = new THREE.Mesh(new THREE.CircleGeometry(0.099, 24), mugMat);
+    mugBottom.rotation.x = -Math.PI / 2;
+    mugBottom.position.y = -0.108;
+    mugGroup.add(mugBottom);
+
+    const mugRim = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.011, 12, 28), mugMat);
+    mugRim.rotation.x = Math.PI / 2;
+    mugRim.position.y = 0.11;
+    mugGroup.add(mugRim);
 
     const coffee = new THREE.Mesh(
-      new THREE.CircleGeometry(0.092, 20),
-      new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.15 })
+      new THREE.CircleGeometry(0.098, 24),
+      new THREE.MeshStandardMaterial({ color: 0x2b170b, roughness: 0.18 })
     );
     coffee.rotation.x = -Math.PI / 2;
-    coffee.position.y = 0.095;
+    coffee.position.y = 0.088;
     mugGroup.add(coffee);
     this.scene.add(mugGroup);
 
-    // Tiny potted plant
+    // Tiny potted plant (positioned clear of the console and speaker)
     const plantGroup = new THREE.Group();
-    plantGroup.position.set(-2.12, 0.4, -0.1);
+    plantGroup.position.set(-2.26, 0.39, 0.88);
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.11, 0.28, 20),
       new THREE.MeshStandardMaterial({ color: 0xc97b5d, roughness: 0.72 })
@@ -503,7 +525,8 @@ export class DeskScene {
       emissiveMap: screenTex,
       emissive: new THREE.Color(0xffffff),
       emissiveIntensity: 0.72,
-      roughness: 0.2,
+      roughness: 0.52,
+      metalness: 0.0,
     });
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.22), screenMat);
     screen.position.set(0, 1.06, 0.048);
@@ -668,23 +691,23 @@ export class DeskScene {
     this.mode = mode === 'night' ? 'night' : 'day';
     const isNight = this.mode === 'night';
 
-    const bgHex = isNight ? 0x0f1626 : 0xdce5f1;
+    const bgHex = isNight ? 0x162138 : 0xdce5f1;
     this.scene.background.setHex(bgHex);
     this.scene.fog.color.setHex(bgHex);
 
-    this.hemiLight.intensity = isNight ? 0.28 : 0.95;
-    this.hemiLight.color.setHex(isNight ? 0x456099 : 0xf6f9ff);
-    this.keyLight.intensity = isNight ? 0.28 : 1.8;
+    this.hemiLight.intensity = isNight ? 0.52 : 0.95;
+    this.hemiLight.color.setHex(isNight ? 0x6c8ed6 : 0xf6f9ff);
+    this.keyLight.intensity = isNight ? 0.34 : 1.8;
     this.keyLight.color.setHex(isNight ? 0x7ea6ff : 0xfff8ef);
-    this.rimLight.intensity = isNight ? 0.55 : 0.55;
+    this.rimLight.intensity = isNight ? 0.65 : 0.55;
     this.lampSpot.intensity = isNight ? 10.5 : 0.0;
-    this.monitorGlow.intensity = isNight ? 1.8 : 0.22;
-    this.arcadeGlow.intensity = isNight ? 1.2 : 0.16;
-    this.phoneGlow.intensity = isNight ? 0.9 : 0.12;
+    this.monitorGlow.intensity = isNight ? 1.5 : 0.2;
+    this.arcadeGlow.intensity = isNight ? 1.0 : 0.14;
+    this.phoneGlow.intensity = isNight ? 0.78 : 0.12;
     this.kbStripMat.emissiveIntensity = isNight ? 1.35 : 0.3;
 
-    this.floorMat.color.setHex(isNight ? 0x161f33 : 0xcbd5e4);
-    this.wallMat.color.setHex(isNight ? 0x1b263d : 0xe3ebf5);
+    this.floorMat.color.setHex(isNight ? 0x1f2d47 : 0xcbd5e4);
+    this.wallMat.color.setHex(isNight ? 0x2a3b5c : 0xe3ebf5);
 
     const lampEntry = this.hotspotMaterials.get('lamp');
     if (lampEntry) {
@@ -709,9 +732,10 @@ export class DeskScene {
   updateHotspotGlows(elapsed) {
     this.hotspotMaterials.forEach(({ mat, baseIntensity }, id) => {
       const isHighlighted = id === this.hoveredId || id === this.activeId;
+      const idleBreath = Math.sin(elapsed * 2.1 + id.length * 1.1) * 0.09;
       const target = isHighlighted
         ? baseIntensity + 0.55 + Math.sin(elapsed * 4.2) * 0.12
-        : baseIntensity;
+        : baseIntensity + Math.max(0, idleBreath);
       mat.emissiveIntensity += (target - mat.emissiveIntensity) * 0.12;
     });
   }
@@ -719,8 +743,15 @@ export class DeskScene {
   resize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    this.camera.aspect = width / height;
+    const aspect = width / Math.max(height, 1);
+    const nextFactor = aspect < 1 ? Math.min(1.68, 1 / Math.max(aspect, 0.56)) : 1;
+    const nextFov = aspect < 1 ? Math.min(48, 38 + (1 - aspect) * 16) : 38;
+
+    this.portraitFactor = nextFactor;
+    this.camera.fov = nextFov;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    this.controls.maxDistance = PORTAL_CONFIG.camera.maxDistance * this.portraitFactor;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
   }
